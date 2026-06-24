@@ -1,0 +1,189 @@
+import { Link, useLocation, useNavigate } from 'react-router';
+import { Home, Database, Fish, AlertTriangle, Menu, LogOut, User, Users } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from './ui/button';
+import { getCurrentUser, logout } from '../lib/storage';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog';
+import logoImage from 'figma:asset/01132dc76441486a9bb1848753657ca515e38521.png';
+
+export function Navigation() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+  const currentUser = getCurrentUser();
+
+  const handleLogoutClick = () => {
+    setShowLogoutDialog(true);
+  };
+
+  const confirmLogout = () => {
+    logout();
+    setShowLogoutDialog(false);
+    navigate('/login');
+  };
+
+  const isActive = (path: string) => {
+    if (path === '/') {
+      return location.pathname === '/';
+    }
+    return location.pathname.startsWith(path);
+  };
+
+  const allNavItems = [
+    { path: '/', label: 'Dashboard', icon: Home, roles: ['admin', 'user'] },
+    {
+      path: currentUser?.role === 'admin' ? '/farms' : '/my-farms',
+      label: 'Farms',
+      icon: Database,
+      roles: ['admin', 'user'],
+    },
+    { path: '/fish-management', label: 'Fish Management', icon: Fish, roles: ['admin'] },
+    { path: '/user-management', label: 'User Management', icon: Users, roles: ['admin'] },
+    { path: '/alerts', label: 'Alerts', icon: AlertTriangle, roles: ['admin', 'user'] },
+  ];
+
+  const navItems = allNavItems.filter((item) =>
+    currentUser ? item.roles.includes(currentUser.role) : true
+  );
+
+  return (
+    <nav className="bg-white border-b border-gray-200 sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-4">
+        <div className="flex items-center justify-between h-16">
+          <Link to="/" className="flex items-center gap-2">
+            <img src={logoImage} alt="FINS Logo" className="w-10 h-10 object-contain" />
+            <span className="text-xl font-semibold hidden sm:block">FINS</span>
+          </Link>
+
+          {/* Desktop Navigation */}
+          <div className="hidden md:flex items-center gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${
+                    isActive(item.path)
+                      ? 'bg-blue-50 text-blue-600'
+                      : 'text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+
+            {/* User Info & Logout */}
+            <div className="flex items-center gap-2 ml-2 pl-2 border-l">
+              <span className="text-sm text-gray-600">
+                <span className="hidden lg:inline">{currentUser?.username}</span>
+                <span className="lg:hidden">
+                  <User className="w-4 h-4" />
+                </span>
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleLogoutClick}
+                className="text-gray-600 hover:text-red-600 hover:border-red-600"
+              >
+                <LogOut className="w-4 h-4 mr-1" />
+                Logout
+              </Button>
+            </div>
+          </div>
+
+          {/* Mobile Menu Button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="md:hidden"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          >
+            <Menu className="w-5 h-5" />
+          </Button>
+        </div>
+
+        {/* Mobile Navigation */}
+        {mobileMenuOpen && (
+          <div className="md:hidden py-4 space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${
+                    isActive(item.path)
+                      ? 'bg-blue-50 text-blue-600'
+                      : 'text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+
+            {/* User Info & Logout in Mobile */}
+            <div className="border-t mt-4 pt-4 px-4">
+              <div className="mb-2 text-sm">
+                <p className="font-medium text-gray-900">{currentUser?.username}</p>
+                <p className="text-xs text-gray-500 capitalize">{currentUser?.role}</p>
+              </div>
+              <Button
+                variant="ghost"
+                className="w-full justify-start text-gray-600 hover:bg-gray-50"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleLogoutClick();
+                }}
+              >
+                <LogOut className="w-4 h-4 mr-2" />
+                Logout
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Logout Confirmation Dialog */}
+      <Dialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Confirm Logout</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to log out of your account?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowLogoutDialog(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmLogout}
+            >
+              <LogOut className="w-4 h-4 mr-2" />
+              Logout
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </nav>
+  );
+}

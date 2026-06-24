@@ -1,0 +1,136 @@
+import { useState, useEffect } from 'react';
+import { Link, useParams } from 'react-router';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { getMunicipalityById, getFarmsByMunicipality, getCagesByFarm, getProvinceById, getCurrentUser } from '../lib/storage';
+import { Municipality, Farm } from '../types';
+import { ArrowLeft, Warehouse, ChevronRight, AlertCircle, CheckCircle } from 'lucide-react';
+
+export function Farms() {
+  const { municipalityId } = useParams<{ municipalityId: string }>();
+  const currentUser = getCurrentUser();
+  const [municipality, setMunicipality] = useState<Municipality | null>(null);
+  const [provinceName, setProvinceName] = useState<string>('');
+  const [farms, setFarms] = useState<Farm[]>([]);
+
+  useEffect(() => {
+    if (municipalityId) {
+      const mun = getMunicipalityById(municipalityId);
+      setMunicipality(mun);
+      if (mun) {
+        const prov = getProvinceById(mun.provinceId);
+        setProvinceName(prov?.name || '');
+        loadFarmsData();
+      }
+    }
+  }, [municipalityId]);
+
+  const loadFarmsData = () => {
+    if (municipalityId) {
+      const currentUser = getCurrentUser();
+      let allFarms = getFarmsByMunicipality(municipalityId);
+
+      // Filter farms based on user role
+      if (currentUser?.role === 'user') {
+        // Users can only see their assigned farms
+        allFarms = allFarms.filter((farm) =>
+          currentUser.assignedFarmIds.includes(farm.id)
+        );
+      }
+
+      setFarms(allFarms);
+    }
+  };
+
+  if (!municipality) {
+    return <div className="p-8 text-center">Municipality not found</div>;
+  }
+
+  return (
+    <div className="bg-gray-50">
+      <div className="bg-blue-600 text-white py-8 px-4">
+        <div className="max-w-7xl mx-auto">
+          <Link to={`/farms/province/${municipality.provinceId}`} className="inline-flex items-center gap-2 text-blue-100 hover:text-white mb-4">
+            <ArrowLeft className="w-4 h-4" />
+            Back to {provinceName}
+          </Link>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-4xl mb-2">{municipality.name} Farms</h1>
+              <p className="text-blue-100">
+                {currentUser?.role === 'admin'
+                  ? 'Select a farm to view details'
+                  : 'Your assigned farms'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 py-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {farms.map((farm) => {
+            const cageCount = getCagesByFarm(farm.id).length;
+            
+            return (
+              <Link key={farm.id} to={`/farms/farm/${farm.id}`}>
+                <Card className={`hover:shadow-lg transition-shadow cursor-pointer h-full ${
+                  farm.calamityStatus?.isAffected && !farm.calamityStatus?.resolutionStatus
+                    ? 'border-red-300'
+                    : ''
+                }`}>
+                  <CardHeader>
+                    <CardTitle className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Warehouse className="h-5 w-5 text-orange-500" />
+                        {farm.name}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {farm.calamityStatus?.isAffected && (
+                          <>
+                            {farm.calamityStatus.resolutionStatus === 'resolved' ? (
+                              <CheckCircle className="h-5 w-5 text-green-500" />
+                            ) : (
+                              <AlertCircle className={`h-5 w-5 ${
+                                farm.calamityStatus.resolutionStatus === 'restocked'
+                                  ? 'text-blue-500'
+                                  : 'text-red-500'
+                              }`} />
+                            )}
+                          </>
+                        )}
+                        <ChevronRight className="h-5 w-5 text-gray-400" />
+                      </div>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    <p className="text-sm text-gray-600">{farm.location}</p>
+                    <div className="flex gap-2 flex-wrap">
+                      <Badge variant="outline">Area: {Math.round(farm.area > 1000 ? farm.area : farm.area * 10000).toLocaleString()} sqm</Badge>
+                      <Badge variant="secondary">{cageCount} Culture Units</Badge>
+                      {farm.calamityStatus?.isAffected && (
+                        <Badge variant={
+                          farm.calamityStatus.resolutionStatus === 'resolved'
+                            ? 'default'
+                            : farm.calamityStatus.resolutionStatus === 'restocked'
+                            ? 'secondary'
+                            : 'destructive'
+                        }>
+                          {farm.calamityStatus.resolutionStatus
+                            ? farm.calamityStatus.resolutionStatus
+                            : 'Calamity'}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-500">Owner: {farm.manager}</p>
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
+    </div>
+  );
+}

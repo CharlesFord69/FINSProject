@@ -1,0 +1,542 @@
+import * as React from 'react';
+import { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Combobox, type ComboboxOption } from '../components/ui/combobox';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import { loadUsers, addUser, updateUser, deleteUser, loadFarms, loadMunicipalities, loadProvinces } from '../lib/storage';
+import { User, Farm, Municipality, Province } from '../types';
+import { UserPlus, Edit, Trash2, Users, Eye, EyeOff } from 'lucide-react';
+import { toast } from 'sonner';
+
+export function UserManagement() {
+  const [users, setUsers] = useState<User[]>([]);
+  const [farms, setFarms] = useState<Farm[]>([]);
+  const [municipalities, setMunicipalities] = useState<Municipality[]>([]);
+  const [provinces, setProvinces] = useState<Province[]>([]);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [userToDelete, setUserToDelete] = useState<User | null>(null);
+  const [selectedFarmIds, setSelectedFarmIds] = useState<string[]>([]);
+  const [selectedProvince, setSelectedProvince] = useState<string>('');
+  const [selectedMunicipality, setSelectedMunicipality] = useState<string>('');
+  const [formData, setFormData] = useState({
+    username: '',
+    password: '',
+    confirmPassword: '',
+    role: 'user' as 'admin' | 'user',
+    twoFactorEnabled: false,
+  });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = () => {
+    setUsers(loadUsers());
+    setFarms(loadFarms());
+    setMunicipalities(loadMunicipalities());
+    setProvinces(loadProvinces());
+  };
+
+  const resetForm = () => {
+    setFormData({
+      username: '',
+      password: '',
+      confirmPassword: '',
+      role: 'user',
+      twoFactorEnabled: false,
+    });
+    setSelectedFarmIds([]);
+    setSelectedProvince('');
+    setSelectedMunicipality('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+    setEditingUser(null);
+  };
+
+  const handleOpenDialog = (user?: User) => {
+    if (user) {
+      setEditingUser(user);
+      setFormData({
+        username: user.username,
+        password: '', // Don't show password for security
+        confirmPassword: '',
+        role: user.role,
+        twoFactorEnabled: user.twoFactorEnabled,
+      });
+      setSelectedFarmIds(user.assignedFarmIds);
+
+      // Determine selected municipality and province based on assigned farms
+      const userFarms = farms.filter((f) => user.assignedFarmIds.includes(f.id));
+      const municipalityIds = [...new Set(userFarms.map((f) => f.municipalityId))];
+
+      // Find the municipality where ALL farms are assigned
+      const fullySelectedMunicipality = municipalityIds.find((munId) => {
+        const municipalityFarms = farms.filter((f) => f.municipalityId === munId);
+        return municipalityFarms.every((f) => user.assignedFarmIds.includes(f.id));
+      });
+
+      if (fullySelectedMunicipality) {
+        setSelectedMunicipality(fullySelectedMunicipality);
+
+        // Determine province from selected municipality
+        const municipality = municipalities.find((m) => m.id === fullySelectedMunicipality);
+        if (municipality) {
+          setSelectedProvince(municipality.provinceId);
+        }
+      }
+    } else {
+      resetForm();
+    }
+    setIsDialogOpen(true);
+  };
+
+  const handleCloseDialog = () => {
+    setIsDialogOpen(false);
+    setTimeout(resetForm, 200);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!formData.username) {
+      toast.error('Full Name is required');
+      return;
+    }
+
+    if (!editingUser && !formData.password) {
+      toast.error('Password is required for new users');
+      return;
+    }
+
+    if (!editingUser && !formData.confirmPassword) {
+      toast.error('Please confirm your password');
+      return;
+    }
+
+    // Validate password confirmation for new users or when changing password
+    if (formData.password && !formData.confirmPassword) {
+      toast.error('Please confirm your password');
+      return;
+    }
+
+    if (formData.password && formData.password !== formData.confirmPassword) {
+      toast.error('Passwords do not match');
+      return;
+    }
+
+    // Check if username already exists (for new users or when changing username)
+    const existingUser = loadUsers().find(
+      (u) => u.username === formData.username && u.id !== editingUser?.id
+    );
+    if (existingUser) {
+      toast.error('Full Name already exists');
+      return;
+    }
+
+    // Check if the selected municipality is already assigned to another user
+    if (selectedMunicipality) {
+      const municipalityFarmIds = farms
+        .filter((f) => f.municipalityId === selectedMunicipality)
+        .map((f) => f.id);
+
+      const assignedToOtherUser = users.find((user) => {
+        if (editingUser && user.id === editingUser.id) return false;
+        return user.assignedFarmIds.some((farmId) => municipalityFarmIds.includes(farmId));
+      });
+
+      if (assignedToOtherUser) {
+        toast.error(`This municipality is already assigned to ${assignedToOtherUser.username}`);
+        return;
+      }
+    }
+
+    if (editingUser) {
+      // Update existing user
+      const updates: Partial<User> = {
+        username: formData.username,
+        role: formData.role,
+        twoFactorEnabled: formData.twoFactorEnabled,
+        assignedFarmIds: selectedFarmIds,
+      };
+
+      // Only update password if provided
+      if (formData.password) {
+        updates.password = formData.password;
+      }
+
+      updateUser(editingUser.id, updates);
+      toast.success(`User ${formData.username} updated successfully`);
+    } else {
+      // Create new user - automatically assign as LGU Staff
+      addUser({
+        username: formData.username,
+        password: formData.password,
+        role: 'user', // Always LGU Staff for new users
+        assignedFarmIds: selectedFarmIds,
+        twoFactorEnabled: formData.twoFactorEnabled,
+      });
+      toast.success(`User ${formData.username} created successfully`);
+    }
+
+    loadData();
+    handleCloseDialog();
+  };
+
+  const handleDeleteClick = (user: User) => {
+    setUserToDelete(user);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (userToDelete) {
+      deleteUser(userToDelete.id);
+      toast.success(`User ${userToDelete.username} deleted successfully`);
+      loadData();
+      setIsDeleteDialogOpen(false);
+      setUserToDelete(null);
+    }
+  };
+
+  // Create province options for combobox
+  const provinceOptions: ComboboxOption[] = React.useMemo(() => {
+    return provinces.map((province) => ({
+      value: province.id,
+      label: province.name,
+    }));
+  }, [provinces]);
+
+  // Create municipality options based on selected province
+  const municipalityOptions: ComboboxOption[] = React.useMemo(() => {
+    const filteredMunicipalities = selectedProvince
+      ? municipalities.filter((m) => m.provinceId === selectedProvince)
+      : municipalities;
+
+    return filteredMunicipalities.map((municipality) => {
+      const province = provinces.find((p) => p.id === municipality.provinceId);
+      const farmCount = farms.filter((f) => f.municipalityId === municipality.id).length;
+      const municipalityFarmIds = farms
+        .filter((f) => f.municipalityId === municipality.id)
+        .map((f) => f.id);
+
+      // Check if this municipality is already assigned to another user
+      const assignedToOtherUser = users.find((user) => {
+        // Skip the user being edited
+        if (editingUser && user.id === editingUser.id) return false;
+
+        // Check if this user has any farms from this municipality
+        return user.assignedFarmIds.some((farmId) => municipalityFarmIds.includes(farmId));
+      });
+
+      const label = assignedToOtherUser
+        ? `${municipality.name} (already assigned to ${assignedToOtherUser.username})`
+        : `${municipality.name} (${farmCount} farms)`;
+
+      return {
+        value: municipality.id,
+        label,
+        group: province?.name,
+        disabled: !!assignedToOtherUser,
+      };
+    });
+  }, [municipalities, provinces, selectedProvince, farms, users, editingUser]);
+
+  // Handle province selection
+  const handleProvinceChange = (provinceIds: string[]) => {
+    const provinceId = provinceIds[0] || '';
+    setSelectedProvince(provinceId);
+
+    // Clear municipality if province changes
+    setSelectedMunicipality('');
+    setSelectedFarmIds([]);
+  };
+
+  // Handle municipality selection
+  const handleMunicipalityChange = (municipalityIds: string[]) => {
+    const municipalityId = municipalityIds[0] || '';
+    setSelectedMunicipality(municipalityId);
+
+    // Update selected farms based on municipality
+    if (municipalityId) {
+      const farmIds = farms
+        .filter((farm) => farm.municipalityId === municipalityId)
+        .map((farm) => farm.id);
+      setSelectedFarmIds(farmIds);
+    } else {
+      setSelectedFarmIds([]);
+    }
+  };
+
+  return (
+    <div className="bg-gray-50">
+      <div className="bg-blue-600 text-white py-8 px-4">
+        <div className="max-w-7xl mx-auto">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-4xl mb-2">User Management</h1>
+              <p className="text-blue-100">Manage system users and their permissions</p>
+            </div>
+            <Button
+              onClick={() => handleOpenDialog()}
+              size="lg"
+              className="bg-white text-blue-600 hover:bg-blue-50"
+            >
+              <UserPlus className="h-5 w-5 mr-2" />
+              Add User
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 py-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {users.map((user) => {
+            const assignedFarmCount = user.assignedFarmIds.length;
+
+            return (
+              <Card key={user.id} className="hover:shadow-lg transition-shadow">
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <CardTitle className="flex items-center gap-2 mb-1">
+                        <Users className="h-5 w-5 text-blue-500" />
+                        {user.username}
+                      </CardTitle>
+                      <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
+                        {user.role === 'admin' ? 'Admin' : 'LGU Staff'}
+                      </Badge>
+                    </div>
+                    <div className="flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleOpenDialog(user)}
+                        className="h-8 w-8 p-0"
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleDeleteClick(user)}
+                        className="h-8 w-8 p-0"
+                      >
+                        <Trash2 className="h-4 w-4 text-red-500" />
+                      </Button>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <div className="text-sm">
+                    <p className="text-gray-600">Created</p>
+                    <p>{new Date(user.createdAt).toLocaleDateString('en-US')}</p>
+                  </div>
+                  {user.lastLogin && (
+                    <div className="text-sm">
+                      <p className="text-gray-600">Last Login</p>
+                      <p>{new Date(user.lastLogin).toLocaleDateString('en-US')}</p>
+                    </div>
+                  )}
+                  {user.role === 'user' && (
+                    <div className="text-sm pt-2 border-t">
+                      <p className="text-gray-600">Assigned Farms</p>
+                      <p className="font-medium">
+                        {assignedFarmCount} {assignedFarmCount === 1 ? 'farm' : 'farms'}
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+
+        {users.length === 0 && (
+          <Card>
+            <CardContent className="py-12 text-center text-gray-500">
+              No users found. Click "Add User" to create the first user.
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {/* Add/Edit User Dialog */}
+      <Dialog open={isDialogOpen} onOpenChange={handleCloseDialog}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingUser ? 'Edit User' : 'Add New User'}</DialogTitle>
+            <DialogDescription>
+              {editingUser ? 'Update user details and permissions' : 'Create a new user account'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmit}>
+            <div className="grid gap-4 py-4">
+              <div>
+                <Label htmlFor="username">
+                  Full Name <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="username"
+                  value={formData.username}
+                  onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                  placeholder="Enter full name"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="password">
+                    Password {!editingUser && <span className="text-red-500">*</span>}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      placeholder={editingUser ? 'Leave blank to keep current' : 'Enter password'}
+                      className="pr-10"
+                      required={!editingUser}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4 text-gray-400" />
+                      ) : (
+                        <Eye className="h-4 w-4 text-gray-400" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="confirmPassword">
+                    Confirm Password {!editingUser && <span className="text-red-500">*</span>}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="confirmPassword"
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      value={formData.confirmPassword}
+                      onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                      placeholder={editingUser ? 'Leave blank to keep current' : 'Confirm password'}
+                      className="pr-10"
+                      required={!editingUser}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="h-4 w-4 text-gray-400" />
+                      ) : (
+                        <Eye className="h-4 w-4 text-gray-400" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <Label className="mb-2 block">
+                    Assigned Province
+                  </Label>
+                    <Combobox
+                      options={provinceOptions}
+                      value={selectedProvince ? [selectedProvince] : []}
+                      onChange={handleProvinceChange}
+                      placeholder="Select a province..."
+                      searchPlaceholder="Search provinces..."
+                      emptyText="No provinces found."
+                      multiple={false}
+                    />
+                  </div>
+
+                {selectedProvince && (
+                  <div>
+                    <Label className="mb-2 block">
+                      Assigned Municipality
+                    </Label>
+                      <Combobox
+                        options={municipalityOptions}
+                        value={selectedMunicipality ? [selectedMunicipality] : []}
+                        onChange={handleMunicipalityChange}
+                        placeholder="Select a municipality..."
+                        searchPlaceholder="Search municipalities..."
+                        emptyText="No municipalities found in selected province."
+                        multiple={false}
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        {selectedFarmIds.length} farm(s) will be assigned
+                      </p>
+                    </div>
+                  )}
+                </div>
+            </div>
+
+            <DialogFooter>
+                <Button type="button" variant="outline" onClick={handleCloseDialog}>
+                  Cancel
+                </Button>
+                <Button type="submit">{editingUser ? 'Update' : 'Create'} User</Button>
+              </DialogFooter>
+            </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Confirm Delete</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete user "{userToDelete?.username}"? This action cannot be
+              undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={confirmDelete}>
+              <Trash2 className="w-4 h-4 mr-2" />
+              Delete User
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
