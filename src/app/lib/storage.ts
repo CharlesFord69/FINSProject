@@ -1,4 +1,5 @@
 import { Cage, WaterQuality, FishHealth, FeedingRecord, Production, Alert, Province, Municipality, Farm, FishSpecies, User, RestockHistory, HarvestHistory } from '../types';
+import { cloudSet } from './db';
 
 const STORAGE_KEYS = {
   CAGES: 'aqua_cages',
@@ -31,6 +32,7 @@ function loadFromStorage<T>(key: string, defaultValue: T[] = []): T[] {
 function saveToStorage<T>(key: string, data: T[]): void {
   try {
     localStorage.setItem(key, JSON.stringify(data));
+    cloudSet(key, data).catch((err) => console.warn(`Cloud sync failed for ${key}:`, err));
   } catch (error) {
     console.error(`Error saving ${key}:`, error);
   }
