@@ -2,13 +2,13 @@ import { RouterProvider } from "react-router";
 import { router } from "./routes";
 import { Toaster } from "./components/ui/sonner";
 import { useEffect, useState } from "react";
-import { initFromCloud } from "./lib/db";
+import { initFromDB } from "./lib/db";
 
 export default function App() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    initFromCloud()
+    initFromDB()
       .catch((err) => console.warn("Cloud init failed, using local data:", err))
       .finally(() => setReady(true));
   }, []);

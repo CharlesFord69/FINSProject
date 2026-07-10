@@ -25,6 +25,7 @@ import { loadUsers, addUser, updateUser, deleteUser, loadFarms, loadMunicipaliti
 import { User, Farm, Municipality, Province } from '../types';
 import { UserPlus, Edit, Trash2, Users, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
+import { hashPassword } from '../lib/crypto';
 
 export function UserManagement() {
   const [users, setUsers] = useState<User[]>([]);
@@ -173,7 +174,6 @@ export function UserManagement() {
     }
 
     if (editingUser) {
-      // Update existing user
       const updates: Partial<User> = {
         username: formData.username,
         role: formData.role,
@@ -181,21 +181,23 @@ export function UserManagement() {
         assignedFarmIds: selectedFarmIds,
       };
 
-      // Only update password if provided
       if (formData.password) {
-        updates.password = formData.password;
+        hashPassword(formData.password).then((hashed) => {
+          updateUser(editingUser.id, { ...updates, password: hashed });
+        });
+      } else {
+        updateUser(editingUser.id, updates);
       }
-
-      updateUser(editingUser.id, updates);
       toast.success(`User ${formData.username} updated successfully`);
     } else {
-      // Create new user - automatically assign as LGU Staff
-      addUser({
-        username: formData.username,
-        password: formData.password,
-        role: 'user', // Always LGU Staff for new users
-        assignedFarmIds: selectedFarmIds,
-        twoFactorEnabled: formData.twoFactorEnabled,
+      hashPassword(formData.password).then((hashed) => {
+        addUser({
+          username: formData.username,
+          password: hashed,
+          role: 'user',
+          assignedFarmIds: selectedFarmIds,
+          twoFactorEnabled: formData.twoFactorEnabled,
+        });
       });
       toast.success(`User ${formData.username} created successfully`);
     }

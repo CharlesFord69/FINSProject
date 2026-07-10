@@ -1,5 +1,9 @@
 import { Cage, WaterQuality, FishHealth, FeedingRecord, Production, Alert, Province, Municipality, Farm, FishSpecies, User, RestockHistory, HarvestHistory } from '../types';
-import { cloudSet } from './db';
+import {
+  syncUsers, syncProvinces, syncMunicipalities, syncFarms, syncFishSpecies,
+  syncCages, syncWaterQuality, syncFishHealth, syncFeeding, syncProduction,
+  syncAlerts, syncRestockHistory, syncHarvestHistory,
+} from './db';
 
 const STORAGE_KEYS = {
   CAGES: 'aqua_cages',
@@ -32,7 +36,6 @@ function loadFromStorage<T>(key: string, defaultValue: T[] = []): T[] {
 function saveToStorage<T>(key: string, data: T[]): void {
   try {
     localStorage.setItem(key, JSON.stringify(data));
-    cloudSet(key, data).catch((err) => console.warn(`Cloud sync failed for ${key}:`, err));
   } catch (error) {
     console.error(`Error saving ${key}:`, error);
   }
@@ -40,7 +43,7 @@ function saveToStorage<T>(key: string, data: T[]): void {
 
 // Province operations
 export const loadProvinces = (): Province[] => loadFromStorage<Province>(STORAGE_KEYS.PROVINCES, getInitialProvinces());
-export const saveProvinces = (provinces: Province[]): void => saveToStorage(STORAGE_KEYS.PROVINCES, provinces);
+export const saveProvinces = (provinces: Province[]): void => { saveToStorage(STORAGE_KEYS.PROVINCES, provinces); syncProvinces(provinces).catch(console.warn); };
 
 export const getProvinceById = (id: string): Province | null => {
   return loadProvinces().find((p) => p.id === id) || null;
@@ -48,7 +51,7 @@ export const getProvinceById = (id: string): Province | null => {
 
 // Municipality operations
 export const loadMunicipalities = (): Municipality[] => loadFromStorage<Municipality>(STORAGE_KEYS.MUNICIPALITIES, getInitialMunicipalities());
-export const saveMunicipalities = (municipalities: Municipality[]): void => saveToStorage(STORAGE_KEYS.MUNICIPALITIES, municipalities);
+export const saveMunicipalities = (municipalities: Municipality[]): void => { saveToStorage(STORAGE_KEYS.MUNICIPALITIES, municipalities); syncMunicipalities(municipalities).catch(console.warn); };
 
 export const getMunicipalitiesByProvince = (provinceId: string): Municipality[] => {
   return loadMunicipalities().filter((m) => m.provinceId === provinceId);
@@ -60,7 +63,7 @@ export const getMunicipalityById = (id: string): Municipality | null => {
 
 // Farm operations
 export const loadFarms = (): Farm[] => loadFromStorage<Farm>(STORAGE_KEYS.FARMS, getInitialFarms());
-export const saveFarms = (farms: Farm[]): void => saveToStorage(STORAGE_KEYS.FARMS, farms);
+export const saveFarms = (farms: Farm[]): void => { saveToStorage(STORAGE_KEYS.FARMS, farms); syncFarms(farms).catch(console.warn); };
 
 export const getFarmsByMunicipality = (municipalityId: string): Farm[] => {
   return loadFarms().filter((f) => f.municipalityId === municipalityId);
@@ -98,7 +101,7 @@ export const deleteFarm = (id: string): boolean => {
 
 // Fish Species operations
 export const loadFishSpecies = (): FishSpecies[] => loadFromStorage<FishSpecies>(STORAGE_KEYS.FISH_SPECIES, getInitialFishSpecies());
-export const saveFishSpecies = (species: FishSpecies[]): void => saveToStorage(STORAGE_KEYS.FISH_SPECIES, species);
+export const saveFishSpecies = (species: FishSpecies[]): void => { saveToStorage(STORAGE_KEYS.FISH_SPECIES, species); syncFishSpecies(species).catch(console.warn); };
 
 export const getFishSpeciesById = (id: string): FishSpecies | null => {
   return loadFishSpecies().find((s) => s.id === id) || null;
@@ -137,7 +140,7 @@ export const deleteFishSpecies = (id: string): boolean => {
 
 // Cage operations
 export const loadCages = (): Cage[] => loadFromStorage<Cage>(STORAGE_KEYS.CAGES, getInitialCages());
-export const saveCages = (cages: Cage[]): void => saveToStorage(STORAGE_KEYS.CAGES, cages);
+export const saveCages = (cages: Cage[]): void => { saveToStorage(STORAGE_KEYS.CAGES, cages); syncCages(cages).catch(console.warn); };
 
 export const addCage = (cage: Omit<Cage, 'id'>): Cage => {
   const cages = loadCages();
@@ -175,7 +178,7 @@ export const deleteCage = (id: string): boolean => {
 
 // Water Quality operations
 export const loadWaterQuality = (): WaterQuality[] => loadFromStorage<WaterQuality>(STORAGE_KEYS.WATER_QUALITY, getInitialWaterQuality());
-export const saveWaterQuality = (data: WaterQuality[]): void => saveToStorage(STORAGE_KEYS.WATER_QUALITY, data);
+export const saveWaterQuality = (data: WaterQuality[]): void => { saveToStorage(STORAGE_KEYS.WATER_QUALITY, data); syncWaterQuality(data).catch(console.warn); };
 
 export const addWaterQuality = (record: Omit<WaterQuality, 'id'>): WaterQuality => {
   const records = loadWaterQuality();
@@ -193,7 +196,7 @@ export const getWaterQualityByCage = (cageId: string): WaterQuality[] => {
 
 // Fish Health operations
 export const loadFishHealth = (): FishHealth[] => loadFromStorage<FishHealth>(STORAGE_KEYS.FISH_HEALTH, getInitialFishHealth());
-export const saveFishHealth = (data: FishHealth[]): void => saveToStorage(STORAGE_KEYS.FISH_HEALTH, data);
+export const saveFishHealth = (data: FishHealth[]): void => { saveToStorage(STORAGE_KEYS.FISH_HEALTH, data); syncFishHealth(data).catch(console.warn); };
 
 export const addFishHealth = (record: Omit<FishHealth, 'id'>): FishHealth => {
   const records = loadFishHealth();
@@ -211,7 +214,7 @@ export const getFishHealthByCage = (cageId: string): FishHealth[] => {
 
 // Feeding operations
 export const loadFeeding = (): FeedingRecord[] => loadFromStorage<FeedingRecord>(STORAGE_KEYS.FEEDING, getInitialFeeding());
-export const saveFeeding = (data: FeedingRecord[]): void => saveToStorage(STORAGE_KEYS.FEEDING, data);
+export const saveFeeding = (data: FeedingRecord[]): void => { saveToStorage(STORAGE_KEYS.FEEDING, data); syncFeeding(data).catch(console.warn); };
 
 export const addFeeding = (record: Omit<FeedingRecord, 'id'>): FeedingRecord => {
   const records = loadFeeding();
@@ -229,7 +232,7 @@ export const getFeedingByCage = (cageId: string): FeedingRecord[] => {
 
 // Production operations
 export const loadProduction = (): Production[] => loadFromStorage<Production>(STORAGE_KEYS.PRODUCTION, getInitialProduction());
-export const saveProduction = (data: Production[]): void => saveToStorage(STORAGE_KEYS.PRODUCTION, data);
+export const saveProduction = (data: Production[]): void => { saveToStorage(STORAGE_KEYS.PRODUCTION, data); syncProduction(data).catch(console.warn); };
 
 export const addProduction = (record: Omit<Production, 'id'>): Production => {
   const records = loadProduction();
@@ -247,7 +250,7 @@ export const getProductionByCage = (cageId: string): Production[] => {
 
 // Alert operations
 export const loadAlerts = (): Alert[] => loadFromStorage<Alert>(STORAGE_KEYS.ALERTS, []);
-export const saveAlerts = (alerts: Alert[]): void => saveToStorage(STORAGE_KEYS.ALERTS, alerts);
+export const saveAlerts = (alerts: Alert[]): void => { saveToStorage(STORAGE_KEYS.ALERTS, alerts); syncAlerts(alerts).catch(console.warn); };
 
 export const addAlert = (alert: Omit<Alert, 'id'>): Alert => {
   const alerts = loadAlerts();
@@ -275,8 +278,8 @@ export const getActiveAlerts = (): Alert[] => {
     });
 };
 
-// Initial data generators
-function getInitialProvinces(): Province[] {
+// Initial data generators (exported for DB seeding)
+export function getInitialProvinces(): Province[] {
   return [
     {
       id: 'prov-1',
@@ -306,7 +309,7 @@ function getInitialProvinces(): Province[] {
   ];
 }
 
-function getInitialMunicipalities(): Municipality[] {
+export function getInitialMunicipalities(): Municipality[] {
   const municipalities: Municipality[] = [];
   
   // Batanes municipalities
@@ -357,7 +360,7 @@ function getInitialMunicipalities(): Municipality[] {
   return municipalities;
 }
 
-function getInitialFarms(): Farm[] {
+export function getInitialFarms(): Farm[] {
   const farms: Farm[] = [];
   const municipalities = getInitialMunicipalities();
   
@@ -398,7 +401,7 @@ function getInitialProduction(): Production[] {
   return [];
 }
 
-function getInitialFishSpecies(): FishSpecies[] {
+export function getInitialFishSpecies(): FishSpecies[] {
   return [
     {
       id: 'species-1',
@@ -505,7 +508,7 @@ function getInitialFishSpecies(): FishSpecies[] {
 
 // User operations
 export const loadUsers = (): User[] => loadFromStorage<User>(STORAGE_KEYS.USERS, getInitialUsers());
-export const saveUsers = (users: User[]): void => saveToStorage(STORAGE_KEYS.USERS, users);
+export const saveUsers = (users: User[]): void => { saveToStorage(STORAGE_KEYS.USERS, users); syncUsers(users).catch(console.warn); };
 
 export const getUserById = (id: string): User | null => {
   return loadUsers().find((u) => u.id === id) || null;
@@ -570,10 +573,10 @@ export const logout = (): void => {
 
 // Restock History operations
 export const loadRestockHistory = (): RestockHistory[] => loadFromStorage<RestockHistory>(STORAGE_KEYS.RESTOCK_HISTORY, []);
-export const saveRestockHistory = (history: RestockHistory[]): void => saveToStorage(STORAGE_KEYS.RESTOCK_HISTORY, history);
+export const saveRestockHistory = (history: RestockHistory[]): void => { saveToStorage(STORAGE_KEYS.RESTOCK_HISTORY, history); syncRestockHistory(history).catch(console.warn); };
 
 export const loadHarvestHistory = (): HarvestHistory[] => loadFromStorage<HarvestHistory>(STORAGE_KEYS.HARVEST_HISTORY, []);
-export const saveHarvestHistory = (history: HarvestHistory[]): void => saveToStorage(STORAGE_KEYS.HARVEST_HISTORY, history);
+export const saveHarvestHistory = (history: HarvestHistory[]): void => { saveToStorage(STORAGE_KEYS.HARVEST_HISTORY, history); syncHarvestHistory(history).catch(console.warn); };
 
 export const addHarvestRecord = (record: Omit<HarvestHistory, 'id' | 'timestamp'>): HarvestHistory => {
   const history = loadHarvestHistory();
@@ -602,29 +605,8 @@ export const getRestockHistoryByCage = (cageId: string): RestockHistory[] => {
 };
 
 function getInitialUsers(): User[] {
-  // Get some initial farms to assign to the demo user
-  const initialFarms = getInitialFarms();
-  const demoFarmIds = initialFarms.slice(0, 3).map(f => f.id);
-
-  return [
-    {
-      id: 'admin-1',
-      username: 'admin',
-      password: 'admin123', // In production, this would be hashed
-      role: 'admin',
-      assignedFarmIds: [],
-      twoFactorEnabled: false,
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: 'user-1',
-      username: 'user',
-      password: 'user123', // In production, this would be hashed
-      role: 'user',
-      assignedFarmIds: demoFarmIds, // Assign first 3 farms
-      twoFactorEnabled: false,
-      createdAt: new Date().toISOString(),
-    },
-  ];
+  // Accounts are seeded from Supabase on startup via db.ts initFromCloud().
+  // Return empty here so no temp credentials exist locally.
+  return [];
 }
 
