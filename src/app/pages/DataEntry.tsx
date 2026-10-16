@@ -6,11 +6,11 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { loadCages, addWaterQuality, addFishHealth, addFeeding, addProduction, getFarmById } from '../lib/storage';
+import { Cage } from '../types';
 import { checkWaterQualityThresholds, checkFishHealthStatus } from '../lib/alertSystem';
 import { OtpConfirmDialog } from '../components/OtpConfirmDialog';
 import { PinConfirmDialog } from '../components/PinConfirmDialog';
 import { generateOTP, sendOwnerConfirmationSMS } from '../lib/sms';
-import { Cage } from '../types';
 import { toast } from 'sonner';
 import { ArrowLeft } from 'lucide-react';
 
@@ -68,6 +68,7 @@ export function DataEntry() {
   // PIN state
   const [pinOpen, setPinOpen] = useState(false);
   const [pinFarmName, setPinFarmName] = useState('');
+  const [pinHasPin, setPinHasPin] = useState(false);
   const [pinVerifyFn, setPinVerifyFn] = useState<((pin: string) => boolean) | null>(null);
   const [afterPinFn, setAfterPinFn] = useState<(() => void) | null>(null);
 
@@ -89,11 +90,13 @@ export function DataEntry() {
     }
   }, [preselectedCageId]);
 
-  const withOwnerConfirmation = useCallback(
-    async (dataTypeLabel: string, saveFn: () => void) => {
-      const cage = cages.find((c) => c.id === selectedCageId);
-      const farm = cage ? getFarmById(cage.farmId) : null;
+  const getFarmForSelectedCage = () => {
+    const cage = loadCages().find((c) => c.id === selectedCageId);
+    return cage ? getFarmById(cage.farmId) : null;
+  };
 
+  const withOwnerConfirmation = useCallback(
+    async (dataTypeLabel: string, saveFn: () => void, farm: ReturnType<typeof getFarmById>) => {
       if (!farm?.ownerPhone) {
         saveFn();
         return;
@@ -118,26 +121,20 @@ export function DataEntry() {
       setPendingSave(() => saveFn);
       setOtpOpen(true);
     },
-    [cages, selectedCageId]
+    []
   );
 
-  const withPinThenOtp = useCallback(
-    (dataTypeLabel: string, saveFn: () => void) => {
-      const cage = cages.find((c) => c.id === selectedCageId);
-      const farm = cage ? getFarmById(cage.farmId) : null;
+  const withPinThenOtp = (dataTypeLabel: string, saveFn: () => void) => {
+    const farm = getFarmForSelectedCage();
+    const farmName = farm?.name ?? 'this farm';
+    const hasPin = !!(farm?.pin);
 
-      if (!farm?.pin) {
-        toast.error('This farm has no PIN set. Ask the LGU officer to set a Farm PIN before entering data.');
-        return;
-      }
-
-      setPinFarmName(farm.name);
-      setPinVerifyFn(() => (entered: string) => entered === farm.pin);
-      setAfterPinFn(() => () => withOwnerConfirmation(dataTypeLabel, saveFn));
-      setPinOpen(true);
-    },
-    [cages, selectedCageId, withOwnerConfirmation]
-  );
+    setPinFarmName(farmName);
+    setPinHasPin(hasPin);
+    setPinVerifyFn(() => (entered: string) => hasPin && entered === farm!.pin);
+    setAfterPinFn(hasPin ? () => () => withOwnerConfirmation(dataTypeLabel, saveFn, farm!) : null);
+    setPinOpen(true);
+  };
 
   const handleOtpConfirmed = () => {
     setOtpOpen(false);
@@ -276,6 +273,7 @@ export function DataEntry() {
     <PinConfirmDialog
       open={pinOpen}
       farmName={pinFarmName}
+      hasPinConfigured={pinHasPin}
       verify={pinVerifyFn ?? (() => false)}
       onConfirmed={() => {
         setPinOpen(false);
@@ -285,7 +283,7 @@ export function DataEntry() {
       onCancel={() => {
         setPinOpen(false);
         setAfterPinFn(null);
-        toast.info('Data entry cancelled — incorrect PIN.');
+        toast.info('Data entry cancelled.');
       }}
     />
     <OtpConfirmDialog
