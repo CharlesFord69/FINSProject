@@ -69,4 +69,27 @@ app.post("/make-server-d79eeaf3/kv-bulk-set", async (c) => {
   return c.json({ success: true });
 });
 
+// Semaphore SMS: send confirmation OTP to farm owner
+app.post("/make-server-d79eeaf3/send-sms", async (c) => {
+  const apiKey = Deno.env.get("SEMAPHORE_API_KEY");
+  if (!apiKey) return c.json({ success: false, error: "SEMAPHORE_API_KEY not set" }, 500);
+
+  const { phone, message } = await c.req.json();
+  if (!phone || !message) return c.json({ success: false, error: "phone and message required" }, 400);
+
+  const res = await fetch("https://api.semaphore.co/api/v4/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      apikey: apiKey,
+      number: phone,
+      message,
+      sendername: "FINS",
+    }),
+  });
+
+  const data = await res.json();
+  return c.json({ success: res.ok, data });
+});
+
 Deno.serve(app.fetch);

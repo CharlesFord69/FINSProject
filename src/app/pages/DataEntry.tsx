@@ -1,12 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
-import { loadCages, addWaterQuality, addFishHealth, addFeeding, addProduction } from '../lib/storage';
+import { loadCages, addWaterQuality, addFishHealth, addFeeding, addProduction, getFarmById } from '../lib/storage';
 import { checkWaterQualityThresholds, checkFishHealthStatus } from '../lib/alertSystem';
+import { OtpConfirmDialog } from '../components/OtpConfirmDialog';
+import { PinConfirmDialog } from '../components/PinConfirmDialog';
+import { generateOTP, sendOwnerConfirmationSMS } from '../lib/sms';
 import { Cage } from '../types';
 import { toast } from 'sonner';
 import { ArrowLeft } from 'lucide-react';
@@ -62,6 +65,20 @@ export function DataEntry() {
     notes: '',
   });
 
+  // PIN state
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinFarmName, setPinFarmName] = useState('');
+  const [pinVerifyFn, setPinVerifyFn] = useState<((pin: string) => boolean) | null>(null);
+  const [afterPinFn, setAfterPinFn] = useState<(() => void) | null>(null);
+
+  // OTP state
+  const [otpOpen, setOtpOpen] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpFarmName, setOtpFarmName] = useState('');
+  const [otpPhone, setOtpPhone] = useState('');
+  const [otpDataType, setOtpDataType] = useState('');
+  const [pendingSave, setPendingSave] = useState<(() => void) | null>(null);
+
   useEffect(() => {
     setCages(loadCages());
   }, []);
@@ -72,34 +89,96 @@ export function DataEntry() {
     }
   }, [preselectedCageId]);
 
+  const withOwnerConfirmation = useCallback(
+    async (dataTypeLabel: string, saveFn: () => void) => {
+      const cage = cages.find((c) => c.id === selectedCageId);
+      const farm = cage ? getFarmById(cage.farmId) : null;
+
+      if (!farm?.ownerPhone) {
+        saveFn();
+        return;
+      }
+
+      const otp = generateOTP();
+      toast.loading('Sending SMS to farm owner…');
+      const sent = await sendOwnerConfirmationSMS(farm.ownerPhone, otp, dataTypeLabel, farm.name);
+      toast.dismiss();
+
+      if (!sent) {
+        toast.error('Failed to send SMS. Saving without confirmation.');
+        saveFn();
+        return;
+      }
+
+      toast.success('SMS sent to farm owner. Ask them for the code.');
+      setOtpCode(otp);
+      setOtpPhone(farm.ownerPhone);
+      setOtpFarmName(farm.name);
+      setOtpDataType(dataTypeLabel);
+      setPendingSave(() => saveFn);
+      setOtpOpen(true);
+    },
+    [cages, selectedCageId]
+  );
+
+  const withPinThenOtp = useCallback(
+    (dataTypeLabel: string, saveFn: () => void) => {
+      const cage = cages.find((c) => c.id === selectedCageId);
+      const farm = cage ? getFarmById(cage.farmId) : null;
+
+      if (!farm?.pin) {
+        toast.error('This farm has no PIN set. Ask the LGU officer to set a Farm PIN before entering data.');
+        return;
+      }
+
+      setPinFarmName(farm.name);
+      setPinVerifyFn(() => (entered: string) => entered === farm.pin);
+      setAfterPinFn(() => () => withOwnerConfirmation(dataTypeLabel, saveFn));
+      setPinOpen(true);
+    },
+    [cages, selectedCageId, withOwnerConfirmation]
+  );
+
+  const handleOtpConfirmed = () => {
+    setOtpOpen(false);
+    if (pendingSave) {
+      pendingSave();
+      setPendingSave(null);
+    }
+  };
+
+  const handleOtpCancel = () => {
+    setOtpOpen(false);
+    setPendingSave(null);
+    toast.info('Data entry cancelled — owner did not confirm.');
+  };
+
   const handleWaterQualitySubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCageId || !recordedBy) {
       toast.error('Please select a cage and enter your name');
       return;
     }
-
-    const record = addWaterQuality({
-      cageId: selectedCageId,
-      timestamp: new Date().toISOString(),
-      temperature: parseFloat(wqData.temperature),
-      ph: parseFloat(wqData.ph),
-      dissolvedOxygen: parseFloat(wqData.dissolvedOxygen),
-      salinity: parseFloat(wqData.salinity),
-      ammonia: parseFloat(wqData.ammonia),
-      turbidity: parseFloat(wqData.turbidity),
-      recordedBy,
+    withPinThenOtp('Water Quality', () => {
+      const record = addWaterQuality({
+        cageId: selectedCageId,
+        timestamp: new Date().toISOString(),
+        temperature: parseFloat(wqData.temperature),
+        ph: parseFloat(wqData.ph),
+        dissolvedOxygen: parseFloat(wqData.dissolvedOxygen),
+        salinity: parseFloat(wqData.salinity),
+        ammonia: parseFloat(wqData.ammonia),
+        turbidity: parseFloat(wqData.turbidity),
+        recordedBy,
+      });
+      const alerts = checkWaterQualityThresholds(record);
+      if (alerts.length > 0) {
+        toast.warning(`${alerts.length} alert(s) generated from this reading`);
+      } else {
+        toast.success('Water quality record saved successfully');
+      }
+      navigate(`/cages/${selectedCageId}`);
     });
-
-    // Check for alerts
-    const alerts = checkWaterQualityThresholds(record);
-    if (alerts.length > 0) {
-      toast.warning(`${alerts.length} alert(s) generated from this reading`);
-    } else {
-      toast.success('Water quality record saved successfully');
-    }
-
-    navigate(`/cages/${selectedCageId}`);
   };
 
   const handleFishHealthSubmit = (e: React.FormEvent) => {
@@ -108,27 +187,26 @@ export function DataEntry() {
       toast.error('Please select a cage and enter your name');
       return;
     }
-
-    const record = addFishHealth({
-      cageId: selectedCageId,
-      timestamp: new Date().toISOString(),
-      observationType: fhData.observationType,
-      healthStatus: fhData.healthStatus,
-      mortalityCount: parseInt(fhData.mortalityCount) || 0,
-      diseaseObserved: fhData.diseaseObserved,
-      behaviorNotes: fhData.behaviorNotes,
-      actionTaken: fhData.actionTaken,
-      recordedBy,
+    withPinThenOtp('Fish Health', () => {
+      const record = addFishHealth({
+        cageId: selectedCageId,
+        timestamp: new Date().toISOString(),
+        observationType: fhData.observationType,
+        healthStatus: fhData.healthStatus,
+        mortalityCount: parseInt(fhData.mortalityCount) || 0,
+        diseaseObserved: fhData.diseaseObserved,
+        behaviorNotes: fhData.behaviorNotes,
+        actionTaken: fhData.actionTaken,
+        recordedBy,
+      });
+      const alerts = checkFishHealthStatus(record);
+      if (alerts.length > 0) {
+        toast.warning(`${alerts.length} alert(s) generated from this observation`);
+      } else {
+        toast.success('Fish health observation saved successfully');
+      }
+      navigate(`/cages/${selectedCageId}`);
     });
-
-    const alerts = checkFishHealthStatus(record);
-    if (alerts.length > 0) {
-      toast.warning(`${alerts.length} alert(s) generated from this observation`);
-    } else {
-      toast.success('Fish health observation saved successfully');
-    }
-
-    navigate(`/cages/${selectedCageId}`);
   };
 
   const handleFeedingSubmit = (e: React.FormEvent) => {
@@ -137,21 +215,21 @@ export function DataEntry() {
       toast.error('Please select a cage and enter your name');
       return;
     }
-
-    addFeeding({
-      cageId: selectedCageId,
-      timestamp: new Date().toISOString(),
-      feedType: feedData.feedType,
-      quantityKg: parseFloat(feedData.quantityKg),
-      feedingMethod: feedData.feedingMethod,
-      feedingDuration: parseFloat(feedData.feedingDuration),
-      feedConversionRate: parseFloat(feedData.feedConversionRate),
-      notes: feedData.notes,
-      recordedBy,
+    withPinThenOtp('Feeding', () => {
+      addFeeding({
+        cageId: selectedCageId,
+        timestamp: new Date().toISOString(),
+        feedType: feedData.feedType,
+        quantityKg: parseFloat(feedData.quantityKg),
+        feedingMethod: feedData.feedingMethod,
+        feedingDuration: parseFloat(feedData.feedingDuration),
+        feedConversionRate: parseFloat(feedData.feedConversionRate),
+        notes: feedData.notes,
+        recordedBy,
+      });
+      toast.success('Feeding record saved successfully');
+      navigate(`/cages/${selectedCageId}`);
     });
-
-    toast.success('Feeding record saved successfully');
-    navigate(`/cages/${selectedCageId}`);
   };
 
   const handleProductionSubmit = (e: React.FormEvent) => {
@@ -160,22 +238,22 @@ export function DataEntry() {
       toast.error('Please select a cage and enter your name');
       return;
     }
-
-    addProduction({
-      cageId: selectedCageId,
-      timestamp: new Date().toISOString(),
-      measurementType: prodData.measurementType,
-      sampleSize: parseInt(prodData.sampleSize),
-      averageWeight: parseFloat(prodData.averageWeight),
-      totalBiomass: parseFloat(prodData.totalBiomass),
-      growthRate: parseFloat(prodData.growthRate),
-      survivalRate: parseFloat(prodData.survivalRate),
-      notes: prodData.notes,
-      recordedBy,
+    withPinThenOtp('Production', () => {
+      addProduction({
+        cageId: selectedCageId,
+        timestamp: new Date().toISOString(),
+        measurementType: prodData.measurementType,
+        sampleSize: parseInt(prodData.sampleSize),
+        averageWeight: parseFloat(prodData.averageWeight),
+        totalBiomass: parseFloat(prodData.totalBiomass),
+        growthRate: parseFloat(prodData.growthRate),
+        survivalRate: parseFloat(prodData.survivalRate),
+        notes: prodData.notes,
+        recordedBy,
+      });
+      toast.success('Production data saved successfully');
+      navigate(`/cages/${selectedCageId}`);
     });
-
-    toast.success('Production data saved successfully');
-    navigate(`/cages/${selectedCageId}`);
   };
 
   const getTitle = () => {
@@ -194,6 +272,31 @@ export function DataEntry() {
   };
 
   return (
+    <>
+    <PinConfirmDialog
+      open={pinOpen}
+      farmName={pinFarmName}
+      verify={pinVerifyFn ?? (() => false)}
+      onConfirmed={() => {
+        setPinOpen(false);
+        if (afterPinFn) afterPinFn();
+        setAfterPinFn(null);
+      }}
+      onCancel={() => {
+        setPinOpen(false);
+        setAfterPinFn(null);
+        toast.info('Data entry cancelled — incorrect PIN.');
+      }}
+    />
+    <OtpConfirmDialog
+      open={otpOpen}
+      phone={otpPhone}
+      dataType={otpDataType}
+      farmName={otpFarmName}
+      expectedOtp={otpCode}
+      onConfirmed={handleOtpConfirmed}
+      onCancel={handleOtpCancel}
+    />
     <div className="min-h-screen bg-gray-50">
       <div className="bg-blue-600 text-white py-6 px-4">
         <div className="max-w-3xl mx-auto">
@@ -570,5 +673,6 @@ export function DataEntry() {
         </Card>
       </div>
     </div>
+    </>
   );
 }

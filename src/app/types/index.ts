@@ -30,7 +30,9 @@ export interface Farm {
   area: number;
   established: string;
   manager: string;
-  ownerId?: string; // Owner's ID number
+  ownerId?: string;
+  ownerPhone?: string;
+  pin?: string;
   calamityStatus?: {
     isAffected: boolean;
     calamityType?: string;
