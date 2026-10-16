@@ -26,6 +26,7 @@ import { getFarmById, getCagesByFarm, getMunicipalityById, addCage, updateCage, 
 import { Farm, Cage } from '../types';
 import { ArrowLeft, Waves, Map, Plus, Edit, Trash2, AlertCircle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { PinConfirmDialog } from '../components/PinConfirmDialog';
 
 export function FarmDetail() {
   const { farmId } = useParams<{ farmId: string }>();
@@ -40,6 +41,10 @@ export function FarmDetail() {
   const [editingCage, setEditingCage] = useState<Cage | null>(null);
   const [harvestingCage, setHarvestingCage] = useState<Cage | null>(null);
   const [inputCage, setInputCage] = useState<Cage | null>(null);
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinHasPin, setPinHasPin] = useState(false);
+  const [pinVerifyFn, setPinVerifyFn] = useState<((pin: string) => boolean) | null>(null);
+  const [afterPinFn, setAfterPinFn] = useState<(() => void) | null>(null);
   const [fishSpeciesList, setFishSpeciesList] = useState<string[]>([]);
   const [calamityForm, setCalamityForm] = useState({
     isAffected: false,
@@ -293,6 +298,14 @@ export function FarmDetail() {
     });
   };
 
+  const withPinCheck = (saveFn: () => void) => {
+    const hasPin = !!(farm?.pin);
+    setPinHasPin(hasPin);
+    setPinVerifyFn(() => (entered: string) => hasPin && entered === farm!.pin);
+    setAfterPinFn(hasPin ? () => saveFn : null);
+    setPinOpen(true);
+  };
+
   const handleInputSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -308,19 +321,21 @@ export function FarmDetail() {
       return;
     }
 
-    const cageData: Partial<Cage> = {
-      waterType: inputFormData.waterType,
-      species: inputFormData.species,
-      currentPopulation: population,
-      stockingDate: inputFormData.stockingDate || undefined,
-      harvestDate: inputFormData.harvestDate || undefined,
-    };
+    withPinCheck(() => {
+      const cageData: Partial<Cage> = {
+        waterType: inputFormData.waterType,
+        species: inputFormData.species,
+        currentPopulation: population,
+        stockingDate: inputFormData.stockingDate || undefined,
+        harvestDate: inputFormData.harvestDate || undefined,
+      };
 
-    updateCage(inputCage.id, cageData);
-    toast.success(`Input data saved for ${inputCage.name}`);
-    loadCagesData();
-    setIsInputDialogOpen(false);
-    setInputCage(null);
+      updateCage(inputCage.id, cageData);
+      toast.success(`Input data saved for ${inputCage.name}`);
+      loadCagesData();
+      setIsInputDialogOpen(false);
+      setInputCage(null);
+    });
   };
 
   const handleInputWaterTypeChange = (waterType: 'brackish' | 'freshwater') => {
@@ -460,6 +475,23 @@ export function FarmDetail() {
   }
 
   return (
+    <>
+    <PinConfirmDialog
+      open={pinOpen}
+      farmName={farm?.name ?? 'this farm'}
+      hasPinConfigured={pinHasPin}
+      verify={pinVerifyFn ?? (() => false)}
+      onConfirmed={() => {
+        setPinOpen(false);
+        if (afterPinFn) afterPinFn();
+        setAfterPinFn(null);
+      }}
+      onCancel={() => {
+        setPinOpen(false);
+        setAfterPinFn(null);
+        toast.info('Data entry cancelled.');
+      }}
+    />
     <div className="bg-gray-50">
       <div className="bg-blue-600 text-white py-8 px-4">
         <div className="max-w-7xl mx-auto">
@@ -1247,5 +1279,6 @@ export function FarmDetail() {
         </DialogContent>
       </Dialog>
     </div>
+    </>
   );
 }
