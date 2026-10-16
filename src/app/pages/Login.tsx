@@ -77,7 +77,7 @@ export function Login() {
           <CardTitle className="text-2xl font-bold">FINS</CardTitle>
           <CardDescription>
             {step === 'credentials'
-              ? 'Sign in to your account'
+              ? 'Log in to your account'
               : 'Enter your 2FA code'}
           </CardDescription>
         </CardHeader>
