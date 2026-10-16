@@ -44,6 +44,8 @@ import {
 import { Farm, Municipality, Province } from '../types';
 import { Warehouse, ChevronRight, Plus, Pencil, Trash2, AlertCircle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { OtpConfirmDialog } from '../components/OtpConfirmDialog';
+import { generateOTP, sendOwnerConfirmationSMS } from '../lib/sms';
 
 const emptyForm = {
   name: '',
@@ -52,6 +54,8 @@ const emptyForm = {
   length: '',
   manager: '',
   ownerId: '',
+  ownerPhone: '',
+  pin: '',
   municipalityId: '',
 };
 
@@ -65,6 +69,10 @@ export function MyFarms() {
   const [editingFarm, setEditingFarm] = useState<Farm | null>(null);
   const [deletingFarm, setDeletingFarm] = useState<Farm | null>(null);
   const [formData, setFormData] = useState({ ...emptyForm });
+
+  const [otpOpen, setOtpOpen] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [pendingPinSave, setPendingPinSave] = useState<(() => void) | null>(null);
 
   const loadData = () => {
     const currentUser = getCurrentUser();
@@ -110,6 +118,8 @@ export function MyFarms() {
       length: side,
       manager: farm.manager,
       ownerId: farm.ownerId || '',
+      ownerPhone: farm.ownerPhone || '',
+      pin: farm.pin || '',
       municipalityId: farm.municipalityId,
     });
     setIsFormOpen(true);
@@ -121,6 +131,24 @@ export function MyFarms() {
       setEditingFarm(null);
       setFormData({ ...emptyForm });
     }, 200);
+  };
+
+  const doSaveFarm = (name: string, location: string, areaSqm: number, manager: string, municipalityId: string) => {
+    if (editingFarm) {
+      updateFarm(editingFarm.id, {
+        name,
+        location,
+        area: areaSqm,
+        manager,
+        ownerId: formData.ownerId || undefined,
+        ownerPhone: formData.ownerPhone || undefined,
+        pin: formData.pin || undefined,
+        municipalityId,
+      });
+      toast.success(`${name} updated successfully`);
+      loadData();
+      handleCloseForm();
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -135,17 +163,21 @@ export function MyFarms() {
     const areaSqm = Math.round(parseFloat(width) * parseFloat(length));
 
     if (editingFarm) {
-      updateFarm(editingFarm.id, {
-        name,
-        location,
-        area: areaSqm,
-        manager,
-        ownerId: formData.ownerId || undefined,
-        municipalityId,
-      });
-      toast.success(`${name} updated successfully`);
-      loadData();
-      handleCloseForm();
+      const pinChanged = formData.pin !== (editingFarm.pin ?? '');
+      const ownerPhone = formData.ownerPhone || editingFarm.ownerPhone;
+
+      if (pinChanged && ownerPhone) {
+        const otp = generateOTP();
+        setOtpCode(otp);
+        setPendingPinSave(() => () => doSaveFarm(name, location, areaSqm, manager, municipalityId));
+        setOtpOpen(true);
+        sendOwnerConfirmationSMS(ownerPhone, otp, 'PIN Change', name).then((sent) => {
+          if (!sent) toast.warning('SMS could not be sent. The owner will need to be contacted manually.');
+        });
+        return;
+      }
+
+      doSaveFarm(name, location, areaSqm, manager, municipalityId);
     } else {
       const currentUser = getCurrentUser();
       if (!currentUser) return;
@@ -158,6 +190,8 @@ export function MyFarms() {
         established: new Date().toISOString(),
         manager,
         ownerId: formData.ownerId || undefined,
+        ownerPhone: formData.ownerPhone || undefined,
+        pin: formData.pin || undefined,
       });
 
       // Auto-assign new farm to the current LGU user
@@ -436,6 +470,27 @@ export function MyFarms() {
                   placeholder="e.g., ID-12345"
                 />
               </div>
+
+              <div>
+                <Label htmlFor="ownerPhone">Owner's Phone Number <span className="text-xs text-muted-foreground">(for SMS confirmation)</span></Label>
+                <Input
+                  id="ownerPhone"
+                  value={formData.ownerPhone}
+                  onChange={(e) => setFormData({ ...formData, ownerPhone: e.target.value })}
+                  placeholder="e.g., 09171234567"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="pin">Farm PIN <span className="text-xs text-muted-foreground">(For Data Confirmation)</span></Label>
+                <Input
+                  id="pin"
+                  type="password"
+                  value={formData.pin}
+                  onChange={(e) => setFormData({ ...formData, pin: e.target.value })}
+                  placeholder="Enter PIN"
+                />
+              </div>
             </div>
 
             <DialogFooter>
@@ -449,6 +504,25 @@ export function MyFarms() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* PIN Change OTP Confirmation */}
+      <OtpConfirmDialog
+        open={otpOpen}
+        phone={formData.ownerPhone || editingFarm?.ownerPhone || ''}
+        dataType="PIN Change"
+        farmName={formData.name}
+        expectedOtp={otpCode}
+        onConfirmed={() => {
+          setOtpOpen(false);
+          if (pendingPinSave) pendingPinSave();
+          setPendingPinSave(null);
+        }}
+        onCancel={() => {
+          setOtpOpen(false);
+          setPendingPinSave(null);
+          toast.info('PIN change cancelled.');
+        }}
+      />
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deletingFarm} onOpenChange={(open) => !open && setDeletingFarm(null)}>
