@@ -28,7 +28,9 @@ import {
   ArrowLeft,
   List,
   Grid,
+  Info,
 } from 'lucide-react';
+import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
 
 export function Dashboard() {
   const currentUser = getCurrentUser();
@@ -174,7 +176,17 @@ export function Dashboard() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm">Total Culture Units</CardTitle>
+              <div className="flex items-center gap-1.5">
+                <CardTitle className="text-sm">Total Culture Units</CardTitle>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    Total number of cages and ponds registered across all farms
+                  </TooltipContent>
+                </Tooltip>
+              </div>
               <Database className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -187,7 +199,17 @@ export function Dashboard() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm">Available Monthly Harvest</CardTitle>
+              <div className="flex items-center gap-1.5">
+                <CardTitle className="text-sm">Available Monthly Harvest</CardTitle>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    Total live fish count across all active culture units currently ready for harvest
+                  </TooltipContent>
+                </Tooltip>
+              </div>
               <Fish className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -200,7 +222,17 @@ export function Dashboard() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm">Total Harvested of the Month</CardTitle>
+              <div className="flex items-center gap-1.5">
+                <CardTitle className="text-sm">Total Harvested of the Month</CardTitle>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    Total fish harvested this calendar month based on harvest history records
+                  </TooltipContent>
+                </Tooltip>
+              </div>
               <Package className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -249,22 +281,32 @@ export function Dashboard() {
                 {/* View Mode Toggle - only show when not viewing a specific owner */}
                 {!selectedOwner && (
                   <div className="flex items-center gap-2 border rounded-lg p-1">
-                    <Button
-                      variant={viewMode === 'cards' ? 'default' : 'ghost'}
-                      size="sm"
-                      onClick={() => setViewMode('cards')}
-                    >
-                      <Grid className="h-4 w-4 mr-1" />
-                      Cards
-                    </Button>
-                    <Button
-                      variant={viewMode === 'table' ? 'default' : 'ghost'}
-                      size="sm"
-                      onClick={() => setViewMode('table')}
-                    >
-                      <List className="h-4 w-4 mr-1" />
-                      Table
-                    </Button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant={viewMode === 'cards' ? 'default' : 'ghost'}
+                          size="sm"
+                          onClick={() => setViewMode('cards')}
+                        >
+                          <Grid className="h-4 w-4 mr-1" />
+                          Cards
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Switch to card view grouped by owner</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant={viewMode === 'table' ? 'default' : 'ghost'}
+                          size="sm"
+                          onClick={() => setViewMode('table')}
+                        >
+                          <List className="h-4 w-4 mr-1" />
+                          Table
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Switch to table view of all culture units</TooltipContent>
+                    </Tooltip>
                   </div>
                 )}
                 {/* Navigation Label */}
@@ -297,11 +339,39 @@ export function Dashboard() {
                       <tr className="border-b">
                         <th className="text-left py-3 px-4 font-semibold">Owner</th>
                         <th className="text-left py-3 px-4 font-semibold">Owner's ID</th>
-                        <th className="text-left py-3 px-4 font-semibold">Culture Unit</th>
-                        <th className="text-left py-3 px-4 font-semibold">Area (sqm)</th>
+                        <th className="text-left py-3 px-4 font-semibold">
+                          <Tooltip>
+                            <TooltipTrigger className="flex items-center gap-1 cursor-help">
+                              Culture Unit <Info className="h-3 w-3 text-muted-foreground" />
+                            </TooltipTrigger>
+                            <TooltipContent>Name of the cage or pond</TooltipContent>
+                          </Tooltip>
+                        </th>
+                        <th className="text-left py-3 px-4 font-semibold">
+                          <Tooltip>
+                            <TooltipTrigger className="flex items-center gap-1 cursor-help">
+                              Area (sqm) <Info className="h-3 w-3 text-muted-foreground" />
+                            </TooltipTrigger>
+                            <TooltipContent>Farm area in square meters</TooltipContent>
+                          </Tooltip>
+                        </th>
                         <th className="text-left py-3 px-4 font-semibold">Species</th>
-                        <th className="text-left py-3 px-4 font-semibold"># of Fingerlings</th>
-                        <th className="text-left py-3 px-4 font-semibold">Estimated Total Harvest</th>
+                        <th className="text-left py-3 px-4 font-semibold">
+                          <Tooltip>
+                            <TooltipTrigger className="flex items-center gap-1 cursor-help">
+                              # of Fingerlings <Info className="h-3 w-3 text-muted-foreground" />
+                            </TooltipTrigger>
+                            <TooltipContent>Current live fish count stocked in this culture unit</TooltipContent>
+                          </Tooltip>
+                        </th>
+                        <th className="text-left py-3 px-4 font-semibold">
+                          <Tooltip>
+                            <TooltipTrigger className="flex items-center gap-1 cursor-help">
+                              Estimated Total Harvest <Info className="h-3 w-3 text-muted-foreground" />
+                            </TooltipTrigger>
+                            <TooltipContent>Projected harvest count after applying the species mortality rate</TooltipContent>
+                          </Tooltip>
+                        </th>
                         <th className="text-left py-3 px-4 font-semibold">Remarks</th>
                       </tr>
                     </thead>

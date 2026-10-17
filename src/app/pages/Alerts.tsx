@@ -5,7 +5,8 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { loadAlerts, updateAlert, loadCages, getCurrentUser, loadFarms, loadFishSpecies } from '../lib/storage';
 import { Alert, Cage, Farm, FishSpecies } from '../types';
-import { AlertTriangle, CheckCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Info } from 'lucide-react';
+import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
 import { toast } from 'sonner';
 
 export function Alerts() {
@@ -150,7 +151,17 @@ export function Alerts() {
         <div className="grid grid-cols-1 md:grid-cols-1 gap-6 mb-8 max-w-xs">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Total Alerts</CardTitle>
+              <div className="flex items-center gap-1.5">
+                <CardTitle className="text-sm">Total Alerts</CardTitle>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                  </TooltipTrigger>
+                  <TooltipContent side="right">
+                    Total active alerts including water quality, fish health, and calamity events
+                  </TooltipContent>
+                </Tooltip>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="text-2xl">{stats.total}</div>
@@ -177,13 +188,48 @@ export function Alerts() {
                       <th className="text-left py-3 px-4 font-semibold">Owner</th>
                       <th className="text-left py-3 px-4 font-semibold">Owner's ID</th>
                       <th className="text-left py-3 px-4 font-semibold">Culture Unit</th>
-                      <th className="text-left py-3 px-4 font-semibold">Calamity Type</th>
-                      <th className="text-left py-3 px-4 font-semibold">Area (sqm)</th>
+                      <th className="text-left py-3 px-4 font-semibold">
+                        <Tooltip>
+                          <TooltipTrigger className="flex items-center gap-1 cursor-help">
+                            Calamity Type <Info className="h-3 w-3 text-muted-foreground" />
+                          </TooltipTrigger>
+                          <TooltipContent>Type of calamity event affecting this culture unit (e.g. flood, storm)</TooltipContent>
+                        </Tooltip>
+                      </th>
+                      <th className="text-left py-3 px-4 font-semibold">
+                        <Tooltip>
+                          <TooltipTrigger className="flex items-center gap-1 cursor-help">
+                            Area (sqm) <Info className="h-3 w-3 text-muted-foreground" />
+                          </TooltipTrigger>
+                          <TooltipContent>Total farm area in square meters</TooltipContent>
+                        </Tooltip>
+                      </th>
                       <th className="text-left py-3 px-4 font-semibold">Species</th>
-                      <th className="text-left py-3 px-4 font-semibold"># of Fingerlings Affected</th>
-                      <th className="text-left py-3 px-4 font-semibold">Price Damage</th>
+                      <th className="text-left py-3 px-4 font-semibold">
+                        <Tooltip>
+                          <TooltipTrigger className="flex items-center gap-1 cursor-help">
+                            # of Fingerlings Affected <Info className="h-3 w-3 text-muted-foreground" />
+                          </TooltipTrigger>
+                          <TooltipContent>Current live fish count at the time of the calamity event</TooltipContent>
+                        </Tooltip>
+                      </th>
+                      <th className="text-left py-3 px-4 font-semibold">
+                        <Tooltip>
+                          <TooltipTrigger className="flex items-center gap-1 cursor-help">
+                            Price Damage <Info className="h-3 w-3 text-muted-foreground" />
+                          </TooltipTrigger>
+                          <TooltipContent>Estimated monetary value of fish lost, calculated from stocking age × market price per species</TooltipContent>
+                        </Tooltip>
+                      </th>
                       <th className="text-left py-3 px-4 font-semibold">Remarks</th>
-                      <th className="text-left py-3 px-4 font-semibold">Actions</th>
+                      <th className="text-left py-3 px-4 font-semibold">
+                        <Tooltip>
+                          <TooltipTrigger className="flex items-center gap-1 cursor-help">
+                            Actions <Info className="h-3 w-3 text-muted-foreground" />
+                          </TooltipTrigger>
+                          <TooltipContent>LGU staff can resolve alerts after taking corrective action</TooltipContent>
+                        </Tooltip>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -267,28 +313,39 @@ export function Alerts() {
                           <td className="py-3 px-4">
                             <div className="flex gap-2">
                               {alert.status === 'active' && !alert.id.startsWith('calamity-') && currentUser?.role === 'user' && (
-                                <Button
-                                  size="sm"
-                                  variant="default"
-                                  onClick={() => handleResolve(alert.id)}
-                                >
-                                  <CheckCircle className="w-3 h-3 mr-1" />
-                                  Resolve
-                                </Button>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      size="sm"
+                                      variant="default"
+                                      onClick={() => handleResolve(alert.id)}
+                                    >
+                                      <CheckCircle className="w-3 h-3 mr-1" />
+                                      Resolve
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>Mark this alert as resolved after taking corrective action</TooltipContent>
+                                </Tooltip>
                               )}
                               {cages.find(c => c.id === alert.cageId) && (
                                 alert.id.startsWith('calamity-') ? (
-                                  <Link to={`/farms/farm/${cages.find(c => c.id === alert.cageId)?.farmId}`}>
-                                    <Button variant="outline" size="sm">
-                                      View Farm
-                                    </Button>
-                                  </Link>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Link to={`/farms/farm/${cages.find(c => c.id === alert.cageId)?.farmId}`}>
+                                        <Button variant="outline" size="sm">View Farm</Button>
+                                      </Link>
+                                    </TooltipTrigger>
+                                    <TooltipContent>Go to the farm detail page to update calamity status</TooltipContent>
+                                  </Tooltip>
                                 ) : (
-                                  <Link to={`/cages/${alert.cageId}`}>
-                                    <Button variant="outline" size="sm">
-                                      View
-                                    </Button>
-                                  </Link>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Link to={`/cages/${alert.cageId}`}>
+                                        <Button variant="outline" size="sm">View</Button>
+                                      </Link>
+                                    </TooltipTrigger>
+                                    <TooltipContent>Open the culture unit detail page</TooltipContent>
+                                  </Tooltip>
                                 )
                               )}
                             </div>
