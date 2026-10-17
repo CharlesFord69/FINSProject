@@ -207,13 +207,16 @@ export function FarmDetail() {
       recordedBy: currentUser?.username || 'Unknown User',
     });
 
-    // Reset the cage population and dates
+    // Reset the cage after harvest — clear all stock data
     const allCages = loadCages();
     const updatedCages = allCages.map((c) =>
       c.id === harvestingCage.id
         ? {
             ...c,
             currentPopulation: 0,
+            species: undefined,
+            speciesId: undefined,
+            waterType: undefined,
             stockingDate: undefined,
             harvestDate: undefined,
             status: 'inactive' as const,
@@ -328,6 +331,7 @@ export function FarmDetail() {
         currentPopulation: population,
         stockingDate: inputFormData.stockingDate || undefined,
         harvestDate: inputFormData.harvestDate || undefined,
+        status: 'active',
       };
 
       updateCage(inputCage.id, cageData);
