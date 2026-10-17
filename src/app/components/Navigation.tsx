@@ -3,6 +3,7 @@ import { Home, Database, Fish, AlertTriangle, Menu, LogOut, User, Users } from '
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { getCurrentUser, logout } from '../lib/storage';
+import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
 import {
   Dialog,
   DialogContent,
@@ -38,16 +39,19 @@ export function Navigation() {
   };
 
   const allNavItems = [
-    { path: '/', label: 'Dashboard', icon: Home, roles: ['admin', 'user'] },
+    { path: '/', label: 'Dashboard', icon: Home, roles: ['admin', 'user'], tooltip: 'Overview of all culture units, harvest stats, and owner summary' },
     {
       path: currentUser?.role === 'admin' ? '/farms' : '/my-farms',
       label: 'Farms',
       icon: Database,
       roles: ['admin', 'user'],
+      tooltip: currentUser?.role === 'admin'
+        ? 'Browse and manage all registered aquaculture farms by province and municipality'
+        : 'View and manage your assigned farms and culture units',
     },
-    { path: '/fish-management', label: 'Fish Management', icon: Fish, roles: ['admin'] },
-    { path: '/user-management', label: 'User Management', icon: Users, roles: ['admin'] },
-    { path: '/alerts', label: 'Alerts', icon: AlertTriangle, roles: ['admin', 'user'] },
+    { path: '/fish-management', label: 'Fish Management', icon: Fish, roles: ['admin'], tooltip: 'Manage fish species records, mortality rates, and growth data' },
+    { path: '/user-management', label: 'User Management', icon: Users, roles: ['admin'], tooltip: 'Create and manage LGU staff accounts and farm access' },
+    { path: '/alerts', label: 'Alerts', icon: AlertTriangle, roles: ['admin', 'user'], tooltip: 'Monitor active water quality, fish health, and calamity alerts' },
   ];
 
   const navItems = allNavItems.filter((item) =>
@@ -68,50 +72,71 @@ export function Navigation() {
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${
-                    isActive(item.path)
-                      ? 'bg-blue-50 text-blue-600'
-                      : 'text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{item.label}</span>
-                </Link>
+                <Tooltip key={item.path}>
+                  <TooltipTrigger asChild>
+                    <Link
+                      to={item.path}
+                      className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors ${
+                        isActive(item.path)
+                          ? 'bg-blue-50 text-blue-600'
+                          : 'text-gray-600 hover:bg-gray-50'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{item.label}</span>
+                    </Link>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{item.tooltip}</TooltipContent>
+                </Tooltip>
               );
             })}
 
             {/* User Info & Logout */}
             <div className="flex items-center gap-2 ml-2 pl-2 border-l">
-              <span className="text-sm text-gray-600">
-                <span className="hidden lg:inline">{currentUser?.username}</span>
-                <span className="lg:hidden">
-                  <User className="w-4 h-4" />
-                </span>
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLogoutClick}
-                className="text-gray-600 hover:text-red-600 hover:border-red-600"
-              >
-                <LogOut className="w-4 h-4 mr-1" />
-                Logout
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="text-sm text-gray-600 cursor-default select-none">
+                    <span className="hidden lg:inline">{currentUser?.username}</span>
+                    <span className="lg:hidden">
+                      <User className="w-4 h-4" />
+                    </span>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  Logged in as <strong>{currentUser?.username}</strong> · Role: {currentUser?.role}
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleLogoutClick}
+                    className="text-gray-600 hover:text-red-600 hover:border-red-600"
+                  >
+                    <LogOut className="w-4 h-4 mr-1" />
+                    Logout
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Sign out of your FINS account</TooltipContent>
+              </Tooltip>
             </div>
           </div>
 
           {/* Mobile Menu Button */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="md:hidden"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          >
-            <Menu className="w-5 h-5" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="md:hidden"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              >
+                <Menu className="w-5 h-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">Open navigation menu</TooltipContent>
+          </Tooltip>
         </div>
 
         {/* Mobile Navigation */}

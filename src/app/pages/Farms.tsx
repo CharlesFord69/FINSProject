@@ -5,6 +5,7 @@ import { Badge } from '../components/ui/badge';
 import { getMunicipalityById, getFarmsByMunicipality, getCagesByFarm, getProvinceById, getCurrentUser } from '../lib/storage';
 import { Municipality, Farm } from '../types';
 import { ArrowLeft, Warehouse, ChevronRight, AlertCircle, CheckCircle } from 'lucide-react';
+import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
 
 export function Farms() {
   const { municipalityId } = useParams<{ municipalityId: string }>();
@@ -87,17 +88,29 @@ export function Farms() {
                       </div>
                       <div className="flex items-center gap-2">
                         {farm.calamityStatus?.isAffected && (
-                          <>
-                            {farm.calamityStatus.resolutionStatus === 'resolved' ? (
-                              <CheckCircle className="h-5 w-5 text-green-500" />
-                            ) : (
-                              <AlertCircle className={`h-5 w-5 ${
-                                farm.calamityStatus.resolutionStatus === 'restocked'
-                                  ? 'text-blue-500'
-                                  : 'text-red-500'
-                              }`} />
-                            )}
-                          </>
+                          farm.calamityStatus.resolutionStatus === 'resolved' ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <CheckCircle className="h-5 w-5 text-green-500" />
+                              </TooltipTrigger>
+                              <TooltipContent>Calamity resolved — farm is back to normal operations</TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <AlertCircle className={`h-5 w-5 ${
+                                  farm.calamityStatus.resolutionStatus === 'restocked'
+                                    ? 'text-blue-500'
+                                    : 'text-red-500'
+                                }`} />
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {farm.calamityStatus.resolutionStatus === 'restocked'
+                                  ? 'Farm restocked after calamity — monitoring recovery'
+                                  : `Calamity alert: ${farm.calamityStatus.calamityType || 'Affected'} — action required`}
+                              </TooltipContent>
+                            </Tooltip>
+                          )
                         )}
                         <ChevronRight className="h-5 w-5 text-gray-400" />
                       </div>
@@ -106,20 +119,39 @@ export function Farms() {
                   <CardContent className="space-y-2">
                     <p className="text-sm text-gray-600">{farm.location}</p>
                     <div className="flex gap-2 flex-wrap">
-                      <Badge variant="outline">Area: {Math.round(farm.area > 1000 ? farm.area : farm.area * 10000).toLocaleString()} sqm</Badge>
-                      <Badge variant="secondary">{cageCount} Culture Units</Badge>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Badge variant="outline">Area: {Math.round(farm.area > 1000 ? farm.area : farm.area * 10000).toLocaleString()} sqm</Badge>
+                        </TooltipTrigger>
+                        <TooltipContent>Total farm area in square meters</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Badge variant="secondary">{cageCount} Culture Units</Badge>
+                        </TooltipTrigger>
+                        <TooltipContent>Number of registered cages and ponds in this farm</TooltipContent>
+                      </Tooltip>
                       {farm.calamityStatus?.isAffected && (
-                        <Badge variant={
-                          farm.calamityStatus.resolutionStatus === 'resolved'
-                            ? 'default'
-                            : farm.calamityStatus.resolutionStatus === 'restocked'
-                            ? 'secondary'
-                            : 'destructive'
-                        }>
-                          {farm.calamityStatus.resolutionStatus
-                            ? farm.calamityStatus.resolutionStatus
-                            : 'Calamity'}
-                        </Badge>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Badge variant={
+                              farm.calamityStatus.resolutionStatus === 'resolved'
+                                ? 'default'
+                                : farm.calamityStatus.resolutionStatus === 'restocked'
+                                ? 'secondary'
+                                : 'destructive'
+                            }>
+                              {farm.calamityStatus.resolutionStatus ?? 'Calamity'}
+                            </Badge>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {farm.calamityStatus.resolutionStatus === 'resolved'
+                              ? 'Calamity fully resolved'
+                              : farm.calamityStatus.resolutionStatus === 'restocked'
+                              ? 'Restocked after calamity — in recovery'
+                              : 'Active calamity event — requires LGU attention'}
+                          </TooltipContent>
+                        </Tooltip>
                       )}
                     </div>
                     <p className="text-xs text-gray-500">Owner: {farm.manager}</p>
