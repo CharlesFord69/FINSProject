@@ -171,8 +171,8 @@ export function MyFarms() {
         setOtpCode(otp);
         setPendingPinSave(() => () => doSaveFarm(name, location, areaSqm, manager, municipalityId));
         setOtpOpen(true);
-        sendOwnerConfirmationSMS(ownerPhone, otp, 'PIN Change', name).then((sent) => {
-          if (!sent) toast.warning('SMS could not be sent. The owner will need to be contacted manually.');
+        sendOwnerConfirmationSMS(ownerPhone, otp, 'PIN Change', name).then((result) => {
+          if (!result.success) toast.warning(`SMS could not be sent: ${result.error ?? 'unknown error'}. The owner will need to be contacted manually.`);
         });
         return;
       }

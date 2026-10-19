@@ -104,11 +104,11 @@ export function DataEntry() {
 
       const otp = generateOTP();
       toast.loading('Sending SMS to farm owner…');
-      const sent = await sendOwnerConfirmationSMS(farm.ownerPhone, otp, dataTypeLabel, farm.name);
+      const result = await sendOwnerConfirmationSMS(farm.ownerPhone, otp, dataTypeLabel, farm.name);
       toast.dismiss();
 
-      if (!sent) {
-        toast.error('Failed to send SMS. Saving without confirmation.');
+      if (!result.success) {
+        toast.error(`Failed to send SMS: ${result.error ?? 'unknown error'}. Saving without confirmation.`);
         saveFn();
         return;
       }
