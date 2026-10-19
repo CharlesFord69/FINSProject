@@ -22,8 +22,6 @@ import {
   Search,
   ChevronRight,
   Home,
-  Edit,
-  Trash2,
   Waves,
   ArrowLeft,
   List,
@@ -159,7 +157,7 @@ export function Dashboard() {
     });
 
     return groups;
-  }, [filteredCages, farms, fishSpecies]);
+  }, [filteredCages, farms]);
 
   return (
     <div className="bg-gray-50">
