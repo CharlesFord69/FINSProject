@@ -69,7 +69,7 @@ export function CageDetail() {
     const farm = cage ? getFarmById(cage.farmId) : null;
     const hasPin = !!(farm?.pin);
     setPinHasPin(hasPin);
-    setPinVerifyFn(() => (entered: string) => hasPin && entered === farm!.pin);
+    setPinVerifyFn(() => (entered: string) => hasPin && entered === farm?.pin);
     setAfterPinFn(hasPin ? () => saveFn : null);
     setPinOpen(true);
   };
@@ -125,7 +125,7 @@ export function CageDetail() {
     );
   }
 
-  const utilizationRate = (cage.currentPopulation / cage.capacity) * 100;
+  const utilizationRate = ((cage.currentPopulation ?? 0) / cage.capacity) * 100;
 
   return (
     <>

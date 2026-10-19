@@ -75,7 +75,7 @@ export function Alerts() {
     return cage?.name || 'Unknown Cage';
   };
 
-  const filteredAlerts = alerts.sort((a, b) => {
+  const filteredAlerts = [...alerts].sort((a, b) => {
     // Sort by severity first
     const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
     const severityDiff = severityOrder[a.severity] - severityOrder[b.severity];
@@ -246,7 +246,7 @@ export function Alerts() {
                       // Calculate price damage
                       let priceDamage = 0;
                       if (cage?.stockingDate) {
-                        const speciesData = fishSpecies.find(s => s.name.toLowerCase() === cage.species.toLowerCase());
+                        const speciesData = cage.species ? fishSpecies.find(s => s.name.toLowerCase() === cage.species!.toLowerCase()) : undefined;
                         if (speciesData?.priceLevels && speciesData.priceLevels.length > 0) {
                           const stockingDate = new Date(cage.stockingDate);
                           const currentDate = new Date();
