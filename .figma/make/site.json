@@ -1,0 +1,11 @@
+{
+  "title": "FINS-BFAR-DA.GOV",
+  "description": "Track and manage fish populations with an intuitive web-based database designed for researchers and enthusiasts, enhancing data accessibility and analysis.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
