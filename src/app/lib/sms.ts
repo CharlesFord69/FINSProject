@@ -5,27 +5,26 @@ const EDGE_URL = `https://${projectId}.supabase.co/functions/v1/make-server-d79e
 const HEADERS = {
   "Content-Type": "application/json",
   Authorization: `Bearer ${publicAnonKey}`,
-  apikey: publicAnonKey,
 }
 
 export function generateOTP(): string {
   return Math.floor(100000 + Math.random() * 900000).toString()
 }
 
-// Normalize a Philippine mobile number to the format Semaphore accepts: 09XXXXXXXXX
+// Normalize Philippine mobile numbers to the E.164 format UniSMS accepts.
 function normalizePhone(phone: string): string | null {
   const digits = phone.replace(/\D/g, "")
-  // +639XXXXXXXXX → 09XXXXXXXXX
+  // +639XXXXXXXXX
   if (digits.startsWith("639") && digits.length === 12) {
-    return "0" + digits.slice(2)
+    return `+${digits}`
   }
-  // 9XXXXXXXXX (10 digits) → 09XXXXXXXXX
+  // 9XXXXXXXXX
   if (digits.length === 10 && digits.startsWith("9")) {
-    return "0" + digits
+    return `+63${digits}`
   }
-  // Already 09XXXXXXXXX
+  // 09XXXXXXXXX
   if (digits.length === 11 && digits.startsWith("09")) {
-    return digits
+    return `+63${digits.slice(1)}`
   }
   return null
 }
@@ -33,6 +32,59 @@ function normalizePhone(phone: string): string | null {
 export interface SMSResult {
   success: boolean
   error?: string
+}
+
+async function verifySMSBackend(): Promise<SMSResult> {
+  try {
+    const response = await fetch(`${EDGE_URL}/sms-health`, {
+      headers: {
+        Authorization: `Bearer ${publicAnonKey}`,
+      },
+      signal: AbortSignal.timeout(10_000),
+    })
+
+    if (response.status === 404) {
+      return {
+        success: false,
+        error:
+          "The deployed Supabase Edge Function is outdated. Deploy the latest make-server-d79eeaf3 function before sending SMS.",
+      }
+    }
+
+    const data = await response.json().catch(() => null)
+    if (!response.ok) {
+      return {
+        success: false,
+        error:
+          data?.error ||
+          `SMS backend health check failed (HTTP ${response.status}).`,
+      }
+    }
+    if (data?.provider !== "UniSMS" || data?.version !== 2) {
+      return {
+        success: false,
+        error:
+          "The deployed SMS backend is not the current UniSMS version. Redeploy the Supabase Edge Function.",
+      }
+    }
+    if (!data?.configured) {
+      return {
+        success: false,
+        error:
+          "UNISMS_SECRET_KEY is not available to the deployed Edge Function.",
+      }
+    }
+
+    return { success: true }
+  } catch (e: any) {
+    const error =
+      e?.name === "TimeoutError"
+        ? "The SMS backend health check timed out."
+        : e?.message === "Failed to fetch"
+          ? "The request was blocked before reaching Supabase. Allow the project Supabase domain under Figma Admin → Settings → AI → Internet access → Write, then retry."
+          : e?.message || "Could not reach the SMS backend."
+    return { success: false, error }
+  }
 }
 
 export async function sendOwnerConfirmationSMS(
@@ -53,6 +105,9 @@ export async function sendOwnerConfirmationSMS(
     `[FINS] ${dataType} data has been recorded for ${farmName} by LGU staff. ` +
     `Your confirmation code is: ${otp}. ` +
     `Share this code with the LGU staff to confirm the data is correct.`
+
+  const backendStatus = await verifySMSBackend()
+  if (!backendStatus.success) return backendStatus
 
   try {
     const res = await fetch(`${EDGE_URL}/send-sms`, {
@@ -84,7 +139,9 @@ export async function sendOwnerConfirmationSMS(
     const error =
       e?.name === "TimeoutError"
         ? "The SMS gateway timed out. Please try again."
-        : e?.message || "Network error reaching SMS gateway"
+        : e?.message === "Failed to fetch"
+          ? "The request was blocked before reaching Supabase. Allow the project Supabase domain under Figma Admin → Settings → AI → Internet access → Write, then retry."
+          : e?.message || "Network error reaching SMS gateway"
     return { success: false, error }
   }
 }

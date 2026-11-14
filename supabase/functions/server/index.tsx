@@ -12,7 +12,7 @@ app.use(
   "/*",
   cors({
     origin: "*",
-    allowHeaders: ["Content-Type", "Authorization"],
+    allowHeaders: ["Content-Type", "Authorization", "apikey"],
     allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     exposeHeaders: ["Content-Length"],
     maxAge: 600,
@@ -22,6 +22,16 @@ app.use(
 // Health check endpoint
 app.get("/make-server-d79eeaf3/health", (c) => {
   return c.json({ status: "ok" })
+})
+
+// Safe SMS diagnostics. Never return the secret itself.
+app.get("/make-server-d79eeaf3/sms-health", (c) => {
+  return c.json({
+    status: "ok",
+    provider: "UniSMS",
+    configured: Boolean(Deno.env.get("UNISMS_SECRET_KEY")),
+    version: 2,
+  })
 })
 
 // KV: get a single key
@@ -67,14 +77,15 @@ app.post("/make-server-d79eeaf3/kv-bulk-set", async (c) => {
   return c.json({ success: true })
 })
 
-// Semaphore SMS: send confirmation OTP to farm owner
+// UniSMS: send confirmation OTP to farm owner
 app.post("/make-server-d79eeaf3/send-sms", async (c) => {
-  const apiKey = Deno.env.get("SEMAPHORE_API_KEY")
-  if (!apiKey)
+  const secretKey = Deno.env.get("UNISMS_SECRET_KEY")
+  const senderId = Deno.env.get("UNISMS_SENDER_ID") || "UniSMS"
+  if (!secretKey)
     return c.json(
       {
         success: false,
-        error: "SEMAPHORE_API_KEY not configured in Supabase secrets",
+        error: "UNISMS_SECRET_KEY not configured in Supabase secrets",
       },
       500,
     )
@@ -90,41 +101,40 @@ app.post("/make-server-d79eeaf3/send-sms", async (c) => {
   const message = body.message?.trim()
   if (!phone || !message)
     return c.json({ success: false, error: "phone and message required" }, 400)
-  if (!/^09\d{9}$/.test(phone)) {
+  if (!/^\+639\d{9}$/.test(phone)) {
     return c.json(
       {
         success: false,
-        error: "A valid Philippine mobile number is required (09XXXXXXXXX)",
+        error: "A valid Philippine mobile number is required (+639XXXXXXXXX)",
       },
       400,
     )
   }
 
-  let semRes: Response
+  let uniSmsResponse: Response
   let responseText = ""
   try {
-    const form = new URLSearchParams({
-      apikey: apiKey,
-      number: phone,
-      message,
-    })
-
-    semRes = await fetch("https://api.semaphore.co/api/v4/messages", {
+    uniSmsResponse = await fetch("https://unismsapi.com/api/sms", {
       method: "POST",
       headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Type": "application/json",
         Accept: "application/json",
+        Authorization: `Basic ${btoa(`${secretKey}:`)}`,
       },
-      body: form.toString(),
+      body: JSON.stringify({
+        recipient: phone,
+        content: message,
+        sender_id: senderId,
+      }),
       signal: AbortSignal.timeout(15_000),
     })
-    responseText = await semRes.text()
+    responseText = await uniSmsResponse.text()
   } catch (e: any) {
     const detail = e?.name === "TimeoutError" ? "request timed out" : e?.message
     return c.json(
       {
         success: false,
-        error: `Semaphore network error: ${detail || "unknown error"}`,
+        error: `UniSMS network error: ${detail || "unknown error"}`,
       },
       502,
     )
@@ -134,11 +144,18 @@ app.post("/make-server-d79eeaf3/send-sms", async (c) => {
   try {
     data = responseText ? JSON.parse(responseText) : null
   } catch {
-    // Semaphore and its upstream gateway can return plain-text errors.
+    // Preserve plain-text errors returned by UniSMS or its upstream gateway.
   }
 
-  // Semaphore returns an array of message objects on success
-  if (semRes.ok && Array.isArray(data) && data.length > 0) {
+  const providerRejected =
+    data?.success === false ||
+    data?.error ||
+    data?.errors ||
+    ["failed", "rejected", "error"].includes(
+      String(data?.status ?? "").toLowerCase(),
+    )
+
+  if (uniSmsResponse.ok && !providerRejected) {
     return c.json({ success: true, data })
   }
 
@@ -146,9 +163,13 @@ app.post("/make-server-d79eeaf3/send-sms", async (c) => {
     data?.message ||
     data?.error ||
     responseText ||
-    (data ? JSON.stringify(data) : `HTTP ${semRes.status}`)
+    (data ? JSON.stringify(data) : `HTTP ${uniSmsResponse.status}`)
   return c.json(
-    { success: false, error: `Semaphore (${semRes.status}): ${errMsg}`, data },
+    {
+      success: false,
+      error: `UniSMS (${uniSmsResponse.status}): ${errMsg}`,
+      data,
+    },
     502,
   )
 })
