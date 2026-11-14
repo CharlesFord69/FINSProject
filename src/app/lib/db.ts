@@ -50,21 +50,23 @@ async function buildSeedUsers(): Promise<User[]> {
 // ---------------------------------------------------------------------------
 
 export async function initFromDB(): Promise<void> {
-  const [
-    { data: users },
-    { data: provinces },
-    { data: municipalities },
-    { data: farms },
-    { data: species },
-    { data: cages },
-    { data: waterQuality },
-    { data: fishHealth },
-    { data: feeding },
-    { data: production },
-    { data: alerts },
-    { data: restock },
-    { data: harvest },
-  ] = await Promise.all([
+  const tableNames = [
+    "fins_users",
+    "fins_provinces",
+    "fins_municipalities",
+    "fins_farms",
+    "fins_fish_species",
+    "fins_cages",
+    "fins_water_quality",
+    "fins_fish_health",
+    "fins_feeding_records",
+    "fins_production",
+    "fins_alerts",
+    "fins_restock_history",
+    "fins_harvest_history",
+  ];
+
+  const results = await Promise.all([
     supabase.from("fins_users").select("*"),
     supabase.from("fins_provinces").select("*"),
     supabase.from("fins_municipalities").select("*"),
@@ -80,13 +82,38 @@ export async function initFromDB(): Promise<void> {
     supabase.from("fins_harvest_history").select("*"),
   ]);
 
+  const failures = results.flatMap((result, index) =>
+    result.error ? [`${tableNames[index]}: ${result.error.message}`] : []
+  );
+  if (failures.length > 0) {
+    throw new Error(`Could not load FINS data. ${failures.join("; ")}`);
+  }
+
+  const [
+    { data: users },
+    { data: provinces },
+    { data: municipalities },
+    { data: farms },
+    { data: species },
+    { data: cages },
+    { data: waterQuality },
+    { data: fishHealth },
+    { data: feeding },
+    { data: production },
+    { data: alerts },
+    { data: restock },
+    { data: harvest },
+  ] = results;
+
   // Seed users
   if (!users || users.length === 0) {
     const seedUsers = await buildSeedUsers();
     await syncUsers(seedUsers);
     setLocal("aqua_users", seedUsers);
   } else {
-    setLocal("aqua_users", users.map(dbUserToApp));
+    const appUsers = users.map(dbUserToApp);
+    setLocal("aqua_users", appUsers);
+    refreshCurrentUserCache(appUsers);
   }
 
   // Seed provinces
@@ -124,18 +151,36 @@ export async function initFromDB(): Promise<void> {
   } else {
     setLocal("aqua_fish_species", species.map(dbSpeciesToApp));
   }
-  if (cages && cages.length > 0) setLocal("aqua_cages", cages.map(dbCageToApp));
-  if (waterQuality && waterQuality.length > 0) setLocal("aqua_water_quality", waterQuality.map(dbWaterQualityToApp));
-  if (fishHealth && fishHealth.length > 0) setLocal("aqua_fish_health", fishHealth.map(dbFishHealthToApp));
-  if (feeding && feeding.length > 0) setLocal("aqua_feeding", feeding.map(dbFeedingToApp));
-  if (production && production.length > 0) setLocal("aqua_production", production.map(dbProductionToApp));
-  if (alerts && alerts.length > 0) setLocal("aqua_alerts", alerts.map(dbAlertToApp));
-  if (restock && restock.length > 0) setLocal("aqua_restock_history", restock.map(dbRestockToApp));
-  if (harvest && harvest.length > 0) setLocal("aqua_harvest_history", harvest.map(dbHarvestToApp));
+  // Empty database tables must clear stale cache entries from earlier sessions.
+  setLocal("aqua_cages", (cages ?? []).map(dbCageToApp));
+  setLocal("aqua_water_quality", (waterQuality ?? []).map(dbWaterQualityToApp));
+  setLocal("aqua_fish_health", (fishHealth ?? []).map(dbFishHealthToApp));
+  setLocal("aqua_feeding", (feeding ?? []).map(dbFeedingToApp));
+  setLocal("aqua_production", (production ?? []).map(dbProductionToApp));
+  setLocal("aqua_alerts", (alerts ?? []).map(dbAlertToApp));
+  setLocal("aqua_restock_history", (restock ?? []).map(dbRestockToApp));
+  setLocal("aqua_harvest_history", (harvest ?? []).map(dbHarvestToApp));
 }
 
 function setLocal(key: string, data: unknown[]): void {
   try { localStorage.setItem(key, JSON.stringify(data)); } catch { /* ignore */ }
+}
+
+function refreshCurrentUserCache(users: User[]): void {
+  try {
+    const stored = localStorage.getItem("aqua_current_user");
+    if (!stored) return;
+
+    const currentUser = JSON.parse(stored) as User;
+    const freshUser = users.find((user) => user.id === currentUser.id);
+    if (freshUser) {
+      localStorage.setItem("aqua_current_user", JSON.stringify(freshUser));
+    } else {
+      localStorage.removeItem("aqua_current_user");
+    }
+  } catch {
+    localStorage.removeItem("aqua_current_user");
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -143,55 +188,68 @@ function setLocal(key: string, data: unknown[]): void {
 // ---------------------------------------------------------------------------
 
 export async function syncUsers(users: User[]): Promise<void> {
-  await supabase.from("fins_users").upsert(users.map(appUserToDb));
+  const { error } = await supabase.from("fins_users").upsert(users.map(appUserToDb));
+  if (error) throw new Error(`Could not save users: ${error.message}`);
 }
 
 export async function syncProvinces(provinces: Province[]): Promise<void> {
-  await supabase.from("fins_provinces").upsert(provinces.map(appProvinceToDb));
+  const { error } = await supabase.from("fins_provinces").upsert(provinces.map(appProvinceToDb));
+  if (error) throw new Error(`Could not save provinces: ${error.message}`);
 }
 
 export async function syncMunicipalities(municipalities: Municipality[]): Promise<void> {
-  await supabase.from("fins_municipalities").upsert(municipalities.map(appMunicipalityToDb));
+  const { error } = await supabase.from("fins_municipalities").upsert(municipalities.map(appMunicipalityToDb));
+  if (error) throw new Error(`Could not save municipalities: ${error.message}`);
 }
 
 export async function syncFarms(farms: Farm[]): Promise<void> {
-  await supabase.from("fins_farms").upsert(farms.map(appFarmToDb));
+  const { error } = await supabase.from("fins_farms").upsert(farms.map(appFarmToDb));
+  if (error) throw new Error(`Could not save farms: ${error.message}`);
 }
 
 export async function syncFishSpecies(species: FishSpecies[]): Promise<void> {
-  await supabase.from("fins_fish_species").upsert(species.map(appSpeciesToDb));
+  const { error } = await supabase.from("fins_fish_species").upsert(species.map(appSpeciesToDb));
+  if (error) throw new Error(`Could not save fish species: ${error.message}`);
 }
 
 export async function syncCages(cages: Cage[]): Promise<void> {
-  await supabase.from("fins_cages").upsert(cages.map(appCageToDb));
+  const { error } = await supabase.from("fins_cages").upsert(cages.map(appCageToDb));
+  if (error) throw new Error(`Could not save culture units: ${error.message}`);
 }
 
 export async function syncWaterQuality(records: WaterQuality[]): Promise<void> {
-  await supabase.from("fins_water_quality").upsert(records.map(appWaterQualityToDb));
+  const { error } = await supabase.from("fins_water_quality").upsert(records.map(appWaterQualityToDb));
+  if (error) throw new Error(`Could not save water quality records: ${error.message}`);
 }
 
 export async function syncFishHealth(records: FishHealth[]): Promise<void> {
-  await supabase.from("fins_fish_health").upsert(records.map(appFishHealthToDb));
+  const { error } = await supabase.from("fins_fish_health").upsert(records.map(appFishHealthToDb));
+  if (error) throw new Error(`Could not save fish health records: ${error.message}`);
 }
 
 export async function syncFeeding(records: FeedingRecord[]): Promise<void> {
-  await supabase.from("fins_feeding_records").upsert(records.map(appFeedingToDb));
+  const { error } = await supabase.from("fins_feeding_records").upsert(records.map(appFeedingToDb));
+  if (error) throw new Error(`Could not save feeding records: ${error.message}`);
 }
 
 export async function syncProduction(records: Production[]): Promise<void> {
-  await supabase.from("fins_production").upsert(records.map(appProductionToDb));
+  const { error } = await supabase.from("fins_production").upsert(records.map(appProductionToDb));
+  if (error) throw new Error(`Could not save production records: ${error.message}`);
 }
 
 export async function syncAlerts(alerts: Alert[]): Promise<void> {
-  await supabase.from("fins_alerts").upsert(alerts.map(appAlertToDb));
+  const { error } = await supabase.from("fins_alerts").upsert(alerts.map(appAlertToDb));
+  if (error) throw new Error(`Could not save alerts: ${error.message}`);
 }
 
 export async function syncRestockHistory(records: RestockHistory[]): Promise<void> {
-  await supabase.from("fins_restock_history").upsert(records.map(appRestockToDb));
+  const { error } = await supabase.from("fins_restock_history").upsert(records.map(appRestockToDb));
+  if (error) throw new Error(`Could not save restock history: ${error.message}`);
 }
 
 export async function syncHarvestHistory(records: HarvestHistory[]): Promise<void> {
-  await supabase.from("fins_harvest_history").upsert(records.map(appHarvestToDb));
+  const { error } = await supabase.from("fins_harvest_history").upsert(records.map(appHarvestToDb));
+  if (error) throw new Error(`Could not save harvest history: ${error.message}`);
 }
 
 // ---------------------------------------------------------------------------
