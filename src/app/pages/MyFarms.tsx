@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
-import { Badge } from '../components/ui/badge';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
+import { useState, useEffect } from "react"
+import { Link, useNavigate } from "react-router"
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
+import { Badge } from "../components/ui/badge"
+import { Button } from "../components/ui/button"
+import { Input } from "../components/ui/input"
+import { Label } from "../components/ui/label"
 import {
   Dialog,
   DialogContent,
@@ -12,7 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../components/ui/dialog';
+} from "../components/ui/dialog"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,14 +22,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '../components/ui/alert-dialog';
+} from "../components/ui/alert-dialog"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../components/ui/select';
+} from "../components/ui/select"
 import {
   getCurrentUser,
   loadFarms,
@@ -40,100 +40,116 @@ import {
   updateUser,
   loadMunicipalities,
   loadProvinces,
-} from '../lib/storage';
-import { Farm, Municipality, Province } from '../types';
-import { Warehouse, ChevronRight, Plus, Pencil, Trash2, AlertCircle, CheckCircle } from 'lucide-react';
-import { toast } from 'sonner';
-import { OtpConfirmDialog } from '../components/OtpConfirmDialog';
-import { generateOTP, sendOwnerConfirmationSMS } from '../lib/sms';
+} from "../lib/storage"
+import { Farm, Municipality, Province } from "../types"
+import {
+  Warehouse,
+  ChevronRight,
+  Plus,
+  Pencil,
+  Trash2,
+  AlertCircle,
+  CheckCircle,
+} from "lucide-react"
+import { toast } from "sonner"
+import { OtpConfirmDialog } from "../components/OtpConfirmDialog"
+import { generateOTP, sendOwnerConfirmationSMS } from "../lib/sms"
 
 const emptyForm = {
-  name: '',
-  location: '',
-  width: '',
-  length: '',
-  manager: '',
-  ownerId: '',
-  ownerPhone: '',
-  pin: '',
-  municipalityId: '',
-};
+  name: "",
+  location: "",
+  width: "",
+  length: "",
+  manager: "",
+  ownerId: "",
+  ownerPhone: "",
+  pin: "",
+  municipalityId: "",
+}
 
 export function MyFarms() {
-  const navigate = useNavigate();
-  const [farms, setFarms] = useState<Farm[]>([]);
-  const [municipalities, setMunicipalities] = useState<Municipality[]>([]);
-  const [provinces, setProvinces] = useState<Province[]>([]);
+  const navigate = useNavigate()
+  const [farms, setFarms] = useState<Farm[]>([])
+  const [municipalities, setMunicipalities] = useState<Municipality[]>([])
+  const [provinces, setProvinces] = useState<Province[]>([])
 
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingFarm, setEditingFarm] = useState<Farm | null>(null);
-  const [deletingFarm, setDeletingFarm] = useState<Farm | null>(null);
-  const [formData, setFormData] = useState({ ...emptyForm });
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [editingFarm, setEditingFarm] = useState<Farm | null>(null)
+  const [deletingFarm, setDeletingFarm] = useState<Farm | null>(null)
+  const [formData, setFormData] = useState({ ...emptyForm })
 
-  const [otpOpen, setOtpOpen] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [pendingPinSave, setPendingPinSave] = useState<(() => void) | null>(null);
+  const [otpOpen, setOtpOpen] = useState(false)
+  const [otpCode, setOtpCode] = useState("")
+  const [pendingPinSave, setPendingPinSave] = useState<(() => void) | null>(
+    null,
+  )
 
   const loadData = () => {
-    const currentUser = getCurrentUser();
-    if (currentUser && currentUser.role === 'user') {
-      const allFarms = loadFarms();
+    const currentUser = getCurrentUser()
+    if (currentUser && currentUser.role === "user") {
+      const allFarms = loadFarms()
       const myFarms = allFarms.filter((farm) =>
-        currentUser.assignedFarmIds.includes(farm.id)
-      );
-      setFarms(myFarms);
+        currentUser.assignedFarmIds.includes(farm.id),
+      )
+      setFarms(myFarms)
     }
-  };
+  }
 
   useEffect(() => {
-    loadData();
-    setMunicipalities(loadMunicipalities());
-    setProvinces(loadProvinces());
-  }, []);
+    loadData()
+    setMunicipalities(loadMunicipalities())
+    setProvinces(loadProvinces())
+  }, [])
 
   const getProvinceName = (municipalityId: string) => {
-    const mun = municipalities.find((m) => m.id === municipalityId);
-    if (!mun) return '';
-    const prov = provinces.find((p) => p.id === mun.provinceId);
-    return prov ? `${mun.name}, ${prov.name}` : mun.name;
-  };
+    const mun = municipalities.find((m) => m.id === municipalityId)
+    if (!mun) return ""
+    const prov = provinces.find((p) => p.id === mun.provinceId)
+    return prov ? `${mun.name}, ${prov.name}` : mun.name
+  }
 
   const openAdd = () => {
-    setEditingFarm(null);
-    setFormData({ ...emptyForm });
-    setIsFormOpen(true);
-  };
+    setEditingFarm(null)
+    setFormData({ ...emptyForm })
+    setIsFormOpen(true)
+  }
 
   const openEdit = (farm: Farm, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const sqm = farm.area;
+    e.preventDefault()
+    e.stopPropagation()
+    const sqm = farm.area
     // Reconstruct rough width/length as square root (stored as area)
-    const side = Math.sqrt(sqm).toFixed(1);
-    setEditingFarm(farm);
+    const side = Math.sqrt(sqm).toFixed(1)
+    setEditingFarm(farm)
     setFormData({
       name: farm.name,
       location: farm.location,
       width: side,
       length: side,
       manager: farm.manager,
-      ownerId: farm.ownerId || '',
-      ownerPhone: farm.ownerPhone || '',
-      pin: farm.pin || '',
+      ownerId: farm.ownerId || "",
+      ownerPhone: farm.ownerPhone || "",
+      pin: farm.pin || "",
       municipalityId: farm.municipalityId,
-    });
-    setIsFormOpen(true);
-  };
+    })
+    setIsFormOpen(true)
+  }
 
   const handleCloseForm = () => {
-    setIsFormOpen(false);
+    setIsFormOpen(false)
     setTimeout(() => {
-      setEditingFarm(null);
-      setFormData({ ...emptyForm });
-    }, 200);
-  };
+      setEditingFarm(null)
+      setFormData({ ...emptyForm })
+    }, 200)
+  }
 
-  const doSaveFarm = (name: string, location: string, areaSqm: number, manager: string, municipalityId: string) => {
+  const doSaveFarm = (
+    name: string,
+    location: string,
+    areaSqm: number,
+    manager: string,
+    municipalityId: string,
+  ) => {
     if (editingFarm) {
       updateFarm(editingFarm.id, {
         name,
@@ -144,43 +160,69 @@ export function MyFarms() {
         ownerPhone: formData.ownerPhone || undefined,
         pin: formData.pin || undefined,
         municipalityId,
-      });
-      toast.success(`${name} updated successfully`);
-      loadData();
-      handleCloseForm();
+      })
+      toast.success(`${name} updated successfully`)
+      loadData()
+      handleCloseForm()
     }
-  };
+  }
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const { name, location, width, length, manager, municipalityId } = formData;
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const { name, location, width, length, manager, municipalityId } = formData
 
-    if (!name || !location || !width || !length || !manager || !municipalityId) {
-      toast.error('Please fill in all required fields');
-      return;
+    if (
+      !name ||
+      !location ||
+      !width ||
+      !length ||
+      !manager ||
+      !municipalityId
+    ) {
+      toast.error("Please fill in all required fields")
+      return
     }
 
-    const areaSqm = Math.round(parseFloat(width) * parseFloat(length));
+    const areaSqm = Math.round(parseFloat(width) * parseFloat(length))
 
     if (editingFarm) {
-      const pinChanged = formData.pin !== (editingFarm.pin ?? '');
-      const ownerPhone = formData.ownerPhone || editingFarm.ownerPhone;
+      const pinChanged = formData.pin !== (editingFarm.pin ?? "")
+      const ownerPhone = formData.ownerPhone || editingFarm.ownerPhone
 
       if (pinChanged && ownerPhone) {
-        const otp = generateOTP();
-        setOtpCode(otp);
-        setPendingPinSave(() => () => doSaveFarm(name, location, areaSqm, manager, municipalityId));
-        setOtpOpen(true);
-        sendOwnerConfirmationSMS(ownerPhone, otp, 'PIN Change', name).then((result) => {
-          if (!result.success) toast.warning(`SMS could not be sent: ${result.error ?? 'unknown error'}. The owner will need to be contacted manually.`);
-        });
-        return;
+        const otp = generateOTP()
+        const toastId = toast.loading(
+          "Sending confirmation SMS to the farm owner…",
+        )
+        const result = await sendOwnerConfirmationSMS(
+          ownerPhone,
+          otp,
+          "PIN Change",
+          name,
+        )
+        toast.dismiss(toastId)
+        if (!result.success) {
+          toast.error(
+            `SMS could not be sent: ${result.error ?? "unknown error"}. The PIN was not changed.`,
+          )
+          return
+        }
+        setOtpCode(otp)
+        setPendingPinSave(
+          () => () =>
+            doSaveFarm(name, location, areaSqm, manager, municipalityId),
+        )
+        setOtpOpen(true)
+        toast.success(
+          "SMS sent to the farm owner. Ask them for the confirmation code.",
+        )
+        return
       }
 
-      doSaveFarm(name, location, areaSqm, manager, municipalityId);
+      doSaveFarm(name, location, areaSqm, manager, municipalityId)
     } else {
-      const currentUser = getCurrentUser();
-      if (!currentUser) return;
+      const currentUser = getCurrentUser()
+      if (!currentUser) return
 
       const newFarmId = addFarm({
         name,
@@ -192,42 +234,44 @@ export function MyFarms() {
         ownerId: formData.ownerId || undefined,
         ownerPhone: formData.ownerPhone || undefined,
         pin: formData.pin || undefined,
-      });
+      })
 
       // Auto-assign new farm to the current LGU user
       updateUser(currentUser.id, {
         assignedFarmIds: [...currentUser.assignedFarmIds, newFarmId],
-      });
+      })
 
-      toast.success(`${name} added successfully`);
-      loadData();
-      handleCloseForm();
-      navigate(`/farms/farm/${newFarmId}`);
+      toast.success(`${name} added successfully`)
+      loadData()
+      handleCloseForm()
+      navigate(`/farms/farm/${newFarmId}`)
     }
-  };
+  }
 
   const handleDelete = () => {
-    if (!deletingFarm) return;
-    const currentUser = getCurrentUser();
+    if (!deletingFarm) return
+    const currentUser = getCurrentUser()
 
-    deleteFarm(deletingFarm.id);
+    deleteFarm(deletingFarm.id)
 
     // Remove farm from user's assigned list
     if (currentUser) {
       updateUser(currentUser.id, {
-        assignedFarmIds: currentUser.assignedFarmIds.filter((id) => id !== deletingFarm.id),
-      });
+        assignedFarmIds: currentUser.assignedFarmIds.filter(
+          (id) => id !== deletingFarm.id,
+        ),
+      })
     }
 
-    toast.success(`${deletingFarm.name} deleted`);
-    setDeletingFarm(null);
-    loadData();
-  };
+    toast.success(`${deletingFarm.name} deleted`)
+    setDeletingFarm(null)
+    loadData()
+  }
 
   const computedArea =
     formData.width && formData.length
       ? Math.round(parseFloat(formData.width) * parseFloat(formData.length))
-      : null;
+      : null
 
   return (
     <div className="bg-gray-50 min-h-screen">
@@ -252,16 +296,18 @@ export function MyFarms() {
         {farms.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {farms.map((farm) => {
-              const cageCount = getCagesByFarm(farm.id).length;
-              const isCalamity = farm.calamityStatus?.isAffected;
-              const resolution = farm.calamityStatus?.resolutionStatus;
+              const cageCount = getCagesByFarm(farm.id).length
+              const isCalamity = farm.calamityStatus?.isAffected
+              const resolution = farm.calamityStatus?.resolutionStatus
 
               return (
                 <div key={farm.id} className="relative group">
                   <Link to={`/farms/farm/${farm.id}`}>
-                    <Card className={`hover:shadow-lg transition-shadow cursor-pointer h-full ${
-                      isCalamity && !resolution ? 'border-red-300' : ''
-                    }`}>
+                    <Card
+                      className={`hover:shadow-lg transition-shadow cursor-pointer h-full ${
+                        isCalamity && !resolution ? "border-red-300" : ""
+                      }`}
+                    >
                       <CardHeader>
                         <CardTitle className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
@@ -269,36 +315,59 @@ export function MyFarms() {
                             <span className="truncate">{farm.name}</span>
                           </div>
                           <div className="flex items-center gap-1">
-                            {isCalamity && (
-                              resolution === 'resolved'
-                                ? <CheckCircle className="h-4 w-4 text-green-500" />
-                                : <AlertCircle className={`h-4 w-4 ${resolution === 'restocked' ? 'text-blue-500' : 'text-red-500'}`} />
-                            )}
+                            {isCalamity &&
+                              (resolution === "resolved" ? (
+                                <CheckCircle className="h-4 w-4 text-green-500" />
+                              ) : (
+                                <AlertCircle
+                                  className={`h-4 w-4 ${
+                                    resolution === "restocked"
+                                      ? "text-blue-500"
+                                      : "text-red-500"
+                                  }`}
+                                />
+                              ))}
                             <ChevronRight className="h-5 w-5 text-gray-400" />
                           </div>
                         </CardTitle>
                       </CardHeader>
                       <CardContent className="space-y-2">
                         <p className="text-sm text-gray-600">{farm.location}</p>
-                        <p className="text-xs text-gray-400">{getProvinceName(farm.municipalityId)}</p>
+                        <p className="text-xs text-gray-400">
+                          {getProvinceName(farm.municipalityId)}
+                        </p>
                         <div className="flex gap-2 flex-wrap">
                           <Badge variant="outline">
-                            Area: {Math.round(farm.area > 1000 ? farm.area : farm.area * 10000).toLocaleString()} sqm
+                            Area:{" "}
+                            {Math.round(
+                              farm.area > 1000 ? farm.area : farm.area * 10000,
+                            ).toLocaleString()}{" "}
+                            sqm
                           </Badge>
-                          <Badge variant="secondary">{cageCount} Culture Units</Badge>
+                          <Badge variant="secondary">
+                            {cageCount} Culture Units
+                          </Badge>
                           {isCalamity && (
-                            <Badge variant={
-                              resolution === 'resolved' ? 'default'
-                                : resolution === 'restocked' ? 'secondary'
-                                : 'destructive'
-                            }>
-                              {resolution ?? 'Calamity'}
+                            <Badge
+                              variant={
+                                resolution === "resolved"
+                                  ? "default"
+                                  : resolution === "restocked"
+                                    ? "secondary"
+                                    : "destructive"
+                              }
+                            >
+                              {resolution ?? "Calamity"}
                             </Badge>
                           )}
                         </div>
-                        <p className="text-xs text-gray-500">Owner: {farm.manager}</p>
+                        <p className="text-xs text-gray-500">
+                          Owner: {farm.manager}
+                        </p>
                         {farm.ownerId && (
-                          <p className="text-xs text-gray-400">ID: {farm.ownerId}</p>
+                          <p className="text-xs text-gray-400">
+                            ID: {farm.ownerId}
+                          </p>
                         )}
                       </CardContent>
                     </Card>
@@ -320,9 +389,9 @@ export function MyFarms() {
                       variant="destructive"
                       className="h-7 w-7 shadow"
                       onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setDeletingFarm(farm);
+                        e.preventDefault()
+                        e.stopPropagation()
+                        setDeletingFarm(farm)
                       }}
                       title="Delete farm"
                     >
@@ -330,13 +399,14 @@ export function MyFarms() {
                     </Button>
                   </div>
                 </div>
-              );
+              )
             })}
           </div>
         ) : (
           <Card>
             <CardContent className="py-12 text-center text-gray-500">
-              No farms yet. Click <strong>Add Farm</strong> to register your first farm.
+              No farms yet. Click <strong>Add Farm</strong> to register your
+              first farm.
             </CardContent>
           </Card>
         )}
@@ -346,11 +416,13 @@ export function MyFarms() {
       <Dialog open={isFormOpen} onOpenChange={handleCloseForm}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{editingFarm ? 'Edit Farm' : 'Add New Farm'}</DialogTitle>
+            <DialogTitle>
+              {editingFarm ? "Edit Farm" : "Add New Farm"}
+            </DialogTitle>
             <DialogDescription>
               {editingFarm
-                ? 'Update the farm details below.'
-                : 'Fill in the details to register a new farm.'}
+                ? "Update the farm details below."
+                : "Fill in the details to register a new farm."}
             </DialogDescription>
           </DialogHeader>
 
@@ -362,19 +434,23 @@ export function MyFarms() {
                 </Label>
                 <Select
                   value={formData.municipalityId}
-                  onValueChange={(val) => setFormData({ ...formData, municipalityId: val })}
+                  onValueChange={(val) =>
+                    setFormData({ ...formData, municipalityId: val })
+                  }
                 >
                   <SelectTrigger id="mun">
                     <SelectValue placeholder="Select municipality" />
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
                     {provinces.map((prov) => {
-                      const muns = municipalities.filter((m) => m.provinceId === prov.id);
+                      const muns = municipalities.filter(
+                        (m) => m.provinceId === prov.id,
+                      )
                       return muns.map((mun) => (
                         <SelectItem key={mun.id} value={mun.id}>
                           {mun.name} — {prov.name}
                         </SelectItem>
-                      ));
+                      ))
                     })}
                   </SelectContent>
                 </Select>
@@ -387,7 +463,9 @@ export function MyFarms() {
                 <Input
                   id="fname"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
                   placeholder="e.g., Coastal Aqua Farm"
                   required
                 />
@@ -400,7 +478,9 @@ export function MyFarms() {
                 <Input
                   id="location"
                   value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, location: e.target.value })
+                  }
                   placeholder="e.g., Barangay San Juan"
                   required
                 />
@@ -417,7 +497,9 @@ export function MyFarms() {
                     step="0.1"
                     min="0.1"
                     value={formData.width}
-                    onChange={(e) => setFormData({ ...formData, width: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, width: e.target.value })
+                    }
                     placeholder="e.g., 50"
                     required
                   />
@@ -432,7 +514,9 @@ export function MyFarms() {
                     step="0.1"
                     min="0.1"
                     value={formData.length}
-                    onChange={(e) => setFormData({ ...formData, length: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, length: e.target.value })
+                    }
                     placeholder="e.g., 100"
                     required
                   />
@@ -455,7 +539,9 @@ export function MyFarms() {
                 <Input
                   id="manager"
                   value={formData.manager}
-                  onChange={(e) => setFormData({ ...formData, manager: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, manager: e.target.value })
+                  }
                   placeholder="e.g., Juan dela Cruz"
                   required
                 />
@@ -466,28 +552,44 @@ export function MyFarms() {
                 <Input
                   id="ownerId"
                   value={formData.ownerId}
-                  onChange={(e) => setFormData({ ...formData, ownerId: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, ownerId: e.target.value })
+                  }
                   placeholder="e.g., ID-12345"
                 />
               </div>
 
               <div>
-                <Label htmlFor="ownerPhone">Owner's Phone Number <span className="text-xs text-muted-foreground">(for SMS confirmation)</span></Label>
+                <Label htmlFor="ownerPhone">
+                  Owner's Phone Number{" "}
+                  <span className="text-xs text-muted-foreground">
+                    (for SMS confirmation)
+                  </span>
+                </Label>
                 <Input
                   id="ownerPhone"
                   value={formData.ownerPhone}
-                  onChange={(e) => setFormData({ ...formData, ownerPhone: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, ownerPhone: e.target.value })
+                  }
                   placeholder="e.g., 09171234567"
                 />
               </div>
 
               <div>
-                <Label htmlFor="pin">Farm PIN <span className="text-xs text-muted-foreground">(For Data Confirmation)</span></Label>
+                <Label htmlFor="pin">
+                  Farm PIN{" "}
+                  <span className="text-xs text-muted-foreground">
+                    (For Data Confirmation)
+                  </span>
+                </Label>
                 <Input
                   id="pin"
                   type="password"
                   value={formData.pin}
-                  onChange={(e) => setFormData({ ...formData, pin: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, pin: e.target.value })
+                  }
                   placeholder="Enter PIN"
                 />
               </div>
@@ -498,7 +600,7 @@ export function MyFarms() {
                 Cancel
               </Button>
               <Button type="submit">
-                {editingFarm ? 'Save Changes' : 'Add Farm'}
+                {editingFarm ? "Save Changes" : "Add Farm"}
               </Button>
             </DialogFooter>
           </form>
@@ -508,30 +610,34 @@ export function MyFarms() {
       {/* PIN Change OTP Confirmation */}
       <OtpConfirmDialog
         open={otpOpen}
-        phone={formData.ownerPhone || editingFarm?.ownerPhone || ''}
+        phone={formData.ownerPhone || editingFarm?.ownerPhone || ""}
         dataType="PIN Change"
         farmName={formData.name}
         expectedOtp={otpCode}
         onConfirmed={() => {
-          setOtpOpen(false);
-          if (pendingPinSave) pendingPinSave();
-          setPendingPinSave(null);
+          setOtpOpen(false)
+          if (pendingPinSave) pendingPinSave()
+          setPendingPinSave(null)
         }}
         onCancel={() => {
-          setOtpOpen(false);
-          setPendingPinSave(null);
-          toast.info('PIN change cancelled.');
+          setOtpOpen(false)
+          setPendingPinSave(null)
+          toast.info("PIN change cancelled.")
         }}
       />
 
       {/* Delete Confirmation */}
-      <AlertDialog open={!!deletingFarm} onOpenChange={(open) => !open && setDeletingFarm(null)}>
+      <AlertDialog
+        open={!!deletingFarm}
+        onOpenChange={(open) => !open && setDeletingFarm(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Farm</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete <strong>{deletingFarm?.name}</strong>? This action
-              cannot be undone and will remove all associated data.
+              Are you sure you want to delete{" "}
+              <strong>{deletingFarm?.name}</strong>? This action cannot be
+              undone and will remove all associated data.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -546,5 +652,5 @@ export function MyFarms() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  );
+  )
 }
