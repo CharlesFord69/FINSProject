@@ -3,6 +3,7 @@ import { cors } from "npm:hono/cors"
 import { logger } from "npm:hono/logger"
 import * as kv from "./kv_store.tsx"
 const app = new Hono()
+const DEFAULT_UNISMS_SENDER_ID = "Unisoft"
 
 // Enable logger
 app.use("*", logger(console.log))
@@ -30,7 +31,10 @@ app.get("/make-server-d79eeaf3/sms-health", (c) => {
     status: "ok",
     provider: "UniSMS",
     configured: Boolean(Deno.env.get("UNISMS_SECRET_KEY")),
-    version: 2,
+    senderConfigured: true,
+    senderId:
+      Deno.env.get("UNISMS_SENDER_ID")?.trim() || DEFAULT_UNISMS_SENDER_ID,
+    version: 6,
   })
 })
 
@@ -80,7 +84,8 @@ app.post("/make-server-d79eeaf3/kv-bulk-set", async (c) => {
 // UniSMS: send confirmation OTP to farm owner
 app.post("/make-server-d79eeaf3/send-sms", async (c) => {
   const secretKey = Deno.env.get("UNISMS_SECRET_KEY")
-  const senderId = Deno.env.get("UNISMS_SENDER_ID") || "UniSMS"
+  const senderId =
+    Deno.env.get("UNISMS_SENDER_ID")?.trim() || DEFAULT_UNISMS_SENDER_ID
   if (!secretKey)
     return c.json(
       {
@@ -89,7 +94,6 @@ app.post("/make-server-d79eeaf3/send-sms", async (c) => {
       },
       500,
     )
-
   let body: { phone?: string message?: string }
   try {
     body = await c.req.json()
@@ -147,16 +151,67 @@ app.post("/make-server-d79eeaf3/send-sms", async (c) => {
     // Preserve plain-text errors returned by UniSMS or its upstream gateway.
   }
 
+  const initialMessage = data?.message
   const providerRejected =
     data?.success === false ||
     data?.error ||
     data?.errors ||
     ["failed", "rejected", "error"].includes(
-      String(data?.status ?? "").toLowerCase(),
+      String(initialMessage?.status ?? data?.status ?? "").toLowerCase(),
     )
 
   if (uniSmsResponse.ok && !providerRejected) {
-    return c.json({ success: true, data })
+    let deliveryMessage = initialMessage
+    const referenceId = deliveryMessage?.reference_id
+
+    if (referenceId) {
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const status = String(deliveryMessage?.status ?? "").toLowerCase()
+        if (status === "sent" || status === "failed") break
+
+        await new Promise((resolve) => setTimeout(resolve, 2_000))
+        try {
+          const statusResponse = await fetch(
+            `https://unismsapi.com/api/sms/${encodeURIComponent(referenceId)}`,
+            {
+              headers: {
+                Accept: "application/json",
+                Authorization: `Basic ${btoa(`${secretKey}:`)}`,
+              },
+              signal: AbortSignal.timeout(10_000),
+            },
+          )
+          if (!statusResponse.ok) break
+          const statusData = await statusResponse.json()
+          deliveryMessage = statusData?.message ?? deliveryMessage
+        } catch {
+          break
+        }
+      }
+    }
+
+    const deliveryStatus = String(
+      deliveryMessage?.status ?? "pending",
+    ).toLowerCase()
+    if (deliveryStatus === "failed") {
+      return c.json(
+        {
+          success: false,
+          error:
+            deliveryMessage?.fail_reason ||
+            "UniSMS accepted the request but carrier delivery failed.",
+          status: deliveryStatus,
+          referenceId,
+        },
+        502,
+      )
+    }
+
+    return c.json({
+      success: true,
+      status: deliveryStatus,
+      referenceId,
+    })
   }
 
   const errMsg =

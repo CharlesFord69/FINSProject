@@ -32,6 +32,8 @@ function normalizePhone(phone: string): string | null {
 export interface SMSResult {
   success: boolean
   error?: string
+  status?: "pending" | "retrying" | "sent"
+  referenceId?: string
 }
 
 async function verifySMSBackend(): Promise<SMSResult> {
@@ -60,7 +62,7 @@ async function verifySMSBackend(): Promise<SMSResult> {
           `SMS backend health check failed (HTTP ${response.status}).`,
       }
     }
-    if (data?.provider !== "UniSMS" || data?.version !== 2) {
+    if (data?.provider !== "UniSMS" || data?.version !== 6) {
       return {
         success: false,
         error:
@@ -72,6 +74,13 @@ async function verifySMSBackend(): Promise<SMSResult> {
         success: false,
         error:
           "UNISMS_SECRET_KEY is not available to the deployed Edge Function.",
+      }
+    }
+    if (!data?.senderConfigured) {
+      return {
+        success: false,
+        error:
+          "UNISMS_SENDER_ID is not configured. Add the restricted/default Sender ID shown in your UniSMS dashboard.",
       }
     }
 
@@ -102,9 +111,10 @@ export async function sendOwnerConfirmationSMS(
     }
   }
   const message =
-    `[FINS] ${dataType} data has been recorded for ${farmName} by LGU staff. ` +
-    `Your confirmation code is: ${otp}. ` +
-    `Share this code with the LGU staff to confirm the data is correct.`
+    `Your FINS OTP code is ${otp}. ` +
+    `Use it to confirm the ${dataType} request for ${farmName}. ` +
+    `Do not share this code with anyone except the authorized LGU staff handling this request. ` +
+    `Expires in 10 minutes.`
 
   const backendStatus = await verifySMSBackend()
   if (!backendStatus.success) return backendStatus
@@ -114,7 +124,7 @@ export async function sendOwnerConfirmationSMS(
       method: "POST",
       headers: HEADERS,
       body: JSON.stringify({ phone: normalizedPhone, message }),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(30_000),
     })
 
     let data: any = {}
@@ -125,7 +135,11 @@ export async function sendOwnerConfirmationSMS(
     }
 
     if (data.success === true) {
-      return { success: true }
+      return {
+        success: true,
+        status: data.status,
+        referenceId: data.referenceId,
+      }
     }
 
     // Surface the actual reason for failure

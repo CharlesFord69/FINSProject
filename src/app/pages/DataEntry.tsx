@@ -91,6 +91,7 @@ export function DataEntry() {
   const [otpFarmName, setOtpFarmName] = useState("")
   const [otpPhone, setOtpPhone] = useState("")
   const [otpDataType, setOtpDataType] = useState("")
+  const [otpExpiresAt, setOtpExpiresAt] = useState(0)
   const [pendingSave, setPendingSave] = useState<(() => void) | null>(null)
 
   useEffect(() => {
@@ -136,11 +137,16 @@ export function DataEntry() {
         return
       }
 
-      toast.success("SMS sent to farm owner. Ask them for the code.")
+      toast.success(
+        result.status === "sent"
+          ? "SMS sent to farm owner. Ask them for the code."
+          : "SMS accepted by UniSMS and queued for delivery. Keep this window open while the owner waits for the code.",
+      )
       setOtpCode(otp)
       setOtpPhone(farm.ownerPhone)
       setOtpFarmName(farm.name)
       setOtpDataType(dataTypeLabel)
+      setOtpExpiresAt(Date.now() + 10 * 60 * 1000)
       setPendingSave(() => saveFn)
       setOtpOpen(true)
     },
@@ -321,6 +327,7 @@ export function DataEntry() {
         dataType={otpDataType}
         farmName={otpFarmName}
         expectedOtp={otpCode}
+        expiresAt={otpExpiresAt}
         onConfirmed={handleOtpConfirmed}
         onCancel={handleOtpCancel}
       />
