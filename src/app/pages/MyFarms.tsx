@@ -80,6 +80,7 @@ export function MyFarms() {
 
   const [otpOpen, setOtpOpen] = useState(false)
   const [otpCode, setOtpCode] = useState("")
+  const [otpExpiresAt, setOtpExpiresAt] = useState(0)
   const [pendingPinSave, setPendingPinSave] = useState<(() => void) | null>(
     null,
   )
@@ -208,13 +209,16 @@ export function MyFarms() {
           return
         }
         setOtpCode(otp)
+        setOtpExpiresAt(Date.now() + 10 * 60 * 1000)
         setPendingPinSave(
           () => () =>
             doSaveFarm(name, location, areaSqm, manager, municipalityId),
         )
         setOtpOpen(true)
         toast.success(
-          "SMS sent to the farm owner. Ask them for the confirmation code.",
+          result.status === "sent"
+            ? "SMS sent to the farm owner. Ask them for the confirmation code."
+            : "SMS accepted by UniSMS and queued for delivery. Keep this window open while the owner waits for the code.",
         )
         return
       }
@@ -614,6 +618,7 @@ export function MyFarms() {
         dataType="PIN Change"
         farmName={formData.name}
         expectedOtp={otpCode}
+        expiresAt={otpExpiresAt}
         onConfirmed={() => {
           setOtpOpen(false)
           if (pendingPinSave) pendingPinSave()
