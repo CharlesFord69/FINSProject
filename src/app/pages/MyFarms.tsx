@@ -44,6 +44,7 @@ import {
 import { Farm, Municipality, Province } from "../types"
 import {
   Warehouse,
+  ChevronLeft,
   ChevronRight,
   Plus,
   Pencil,
@@ -77,6 +78,7 @@ export function MyFarms() {
   const [editingFarm, setEditingFarm] = useState<Farm | null>(null)
   const [deletingFarm, setDeletingFarm] = useState<Farm | null>(null)
   const [formData, setFormData] = useState({ ...emptyForm })
+  const [formStep, setFormStep] = useState<1 | 2>(1)
 
   const [otpOpen, setOtpOpen] = useState(false)
   const [otpCode, setOtpCode] = useState("")
@@ -112,6 +114,7 @@ export function MyFarms() {
   const openAdd = () => {
     setEditingFarm(null)
     setFormData({ ...emptyForm })
+    setFormStep(1)
     setIsFormOpen(true)
   }
 
@@ -122,6 +125,7 @@ export function MyFarms() {
     // Reconstruct rough width/length as square root (stored as area)
     const side = Math.sqrt(sqm).toFixed(1)
     setEditingFarm(farm)
+    setFormStep(1)
     setFormData({
       name: farm.name,
       location: farm.location,
@@ -141,6 +145,7 @@ export function MyFarms() {
     setTimeout(() => {
       setEditingFarm(null)
       setFormData({ ...emptyForm })
+      setFormStep(1)
     }, 200)
   }
 
@@ -185,6 +190,11 @@ export function MyFarms() {
     }
 
     const areaSqm = Math.round(parseFloat(width) * parseFloat(length))
+
+    if (formStep === 1) {
+      setFormStep(2)
+      return
+    }
 
     if (editingFarm) {
       const pinChanged = formData.pin !== (editingFarm.pin ?? "")
@@ -417,195 +427,271 @@ export function MyFarms() {
       </div>
 
       {/* Add / Edit Dialog */}
-      <Dialog open={isFormOpen} onOpenChange={handleCloseForm}>
+      <Dialog
+        open={isFormOpen}
+        onOpenChange={(open) => !open && handleCloseForm()}
+      >
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
               {editingFarm ? "Edit Farm" : "Add New Farm"}
             </DialogTitle>
             <DialogDescription>
-              {editingFarm
-                ? "Update the farm details below."
-                : "Fill in the details to register a new farm."}
+              {formStep === 1
+                ? `Enter the ${
+                    editingFarm ? "updated " : ""
+                  }farm and owner details, then confirm to continue.`
+                : `${
+                    editingFarm ? "Update" : "Add"
+                  } the owner's identification, contact number, and farm PIN.`}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit}>
+            <div className="mt-4 flex items-center gap-3">
+              <div
+                className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${
+                  formStep === 1
+                    ? "bg-blue-600 text-white"
+                    : "bg-blue-100 text-blue-700"
+                }`}
+              >
+                1
+              </div>
+              <div
+                className={`h-0.5 flex-1 ${
+                  formStep === 2 ? "bg-blue-600" : "bg-slate-200"
+                }`}
+              />
+              <div
+                className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${
+                  formStep === 2
+                    ? "bg-blue-600 text-white"
+                    : "bg-slate-100 text-slate-500"
+                }`}
+              >
+                2
+              </div>
+            </div>
             <div className="grid gap-4 py-4">
-              <div>
-                <Label htmlFor="mun">
-                  Municipality <span className="text-red-500">*</span>
-                </Label>
-                <Select
-                  value={formData.municipalityId}
-                  onValueChange={(val) =>
-                    setFormData({ ...formData, municipalityId: val })
-                  }
-                >
-                  <SelectTrigger id="mun">
-                    <SelectValue placeholder="Select municipality" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60">
-                    {provinces.map((prov) => {
-                      const muns = municipalities.filter(
-                        (m) => m.provinceId === prov.id,
-                      )
-                      return muns.map((mun) => (
-                        <SelectItem key={mun.id} value={mun.id}>
-                          {mun.name} — {prov.name}
-                        </SelectItem>
-                      ))
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
+              {formStep === 1 && (
+                <>
+                  <div>
+                    <Label htmlFor="mun">
+                      Municipality <span className="text-red-500">*</span>
+                    </Label>
+                    <Select
+                      value={formData.municipalityId}
+                      onValueChange={(val) =>
+                        setFormData({ ...formData, municipalityId: val })
+                      }
+                    >
+                      <SelectTrigger id="mun">
+                        <SelectValue placeholder="Select municipality" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-60">
+                        {provinces.map((prov) => {
+                          const muns = municipalities.filter(
+                            (m) => m.provinceId === prov.id,
+                          )
+                          return muns.map((mun) => (
+                            <SelectItem key={mun.id} value={mun.id}>
+                              {mun.name} — {prov.name}
+                            </SelectItem>
+                          ))
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-              <div>
-                <Label htmlFor="fname">
-                  Farm Name <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="fname"
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                  placeholder="e.g., Coastal Aqua Farm"
-                  required
-                />
-              </div>
+                  <div>
+                    <Label htmlFor="fname">
+                      Farm Name <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="fname"
+                      value={formData.name}
+                      onChange={(e) =>
+                        setFormData({ ...formData, name: e.target.value })
+                      }
+                      placeholder="e.g., Coastal Aqua Farm"
+                      required
+                    />
+                  </div>
 
-              <div>
-                <Label htmlFor="location">
-                  Location <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="location"
-                  value={formData.location}
-                  onChange={(e) =>
-                    setFormData({ ...formData, location: e.target.value })
-                  }
-                  placeholder="e.g., Barangay San Juan"
-                  required
-                />
-              </div>
+                  <div>
+                    <Label htmlFor="location">
+                      Location <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="location"
+                      value={formData.location}
+                      onChange={(e) =>
+                        setFormData({ ...formData, location: e.target.value })
+                      }
+                      placeholder="e.g., Barangay San Juan"
+                      required
+                    />
+                  </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="width">
-                    Width (m) <span className="text-red-500">*</span>
-                  </Label>
-                  <Input
-                    id="width"
-                    type="number"
-                    step="0.1"
-                    min="0.1"
-                    value={formData.width}
-                    onChange={(e) =>
-                      setFormData({ ...formData, width: e.target.value })
-                    }
-                    placeholder="e.g., 50"
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="length">
-                    Length (m) <span className="text-red-500">*</span>
-                  </Label>
-                  <Input
-                    id="length"
-                    type="number"
-                    step="0.1"
-                    min="0.1"
-                    value={formData.length}
-                    onChange={(e) =>
-                      setFormData({ ...formData, length: e.target.value })
-                    }
-                    placeholder="e.g., 100"
-                    required
-                  />
-                </div>
-              </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="width">
+                        Width (m) <span className="text-red-500">*</span>
+                      </Label>
+                      <Input
+                        id="width"
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        value={formData.width}
+                        onChange={(e) =>
+                          setFormData({ ...formData, width: e.target.value })
+                        }
+                        placeholder="e.g., 50"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="length">
+                        Length (m) <span className="text-red-500">*</span>
+                      </Label>
+                      <Input
+                        id="length"
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        value={formData.length}
+                        onChange={(e) =>
+                          setFormData({ ...formData, length: e.target.value })
+                        }
+                        placeholder="e.g., 100"
+                        required
+                      />
+                    </div>
+                  </div>
 
-              {computedArea !== null && !isNaN(computedArea) && (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                  <p className="text-sm text-blue-900">
-                    <span className="font-semibold">Total Area: </span>
-                    {computedArea.toLocaleString()} sqm
-                  </p>
-                </div>
+                  {computedArea !== null && !isNaN(computedArea) && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                      <p className="text-sm text-blue-900">
+                        <span className="font-semibold">Total Area: </span>
+                        {computedArea.toLocaleString()} sqm
+                      </p>
+                    </div>
+                  )}
+
+                  <div>
+                    <Label htmlFor="manager">
+                      Owner <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="manager"
+                      value={formData.manager}
+                      onChange={(e) =>
+                        setFormData({ ...formData, manager: e.target.value })
+                      }
+                      placeholder="e.g., Juan dela Cruz"
+                      required
+                    />
+                  </div>
+                </>
               )}
 
-              <div>
-                <Label htmlFor="manager">
-                  Owner <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="manager"
-                  value={formData.manager}
-                  onChange={(e) =>
-                    setFormData({ ...formData, manager: e.target.value })
-                  }
-                  placeholder="e.g., Juan dela Cruz"
-                  required
-                />
-              </div>
+              {formStep === 2 && (
+                <>
+                  <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
+                    <p className="text-sm font-semibold text-blue-950">
+                      {formData.name}
+                    </p>
+                    <p className="mt-1 text-xs text-blue-800">
+                      {getProvinceName(formData.municipalityId)}
+                      {formData.location ? ` · ${formData.location}` : ""}
+                    </p>
+                    <p className="mt-1 text-xs text-blue-700">
+                      Owner: {formData.manager} · Area:{" "}
+                      {computedArea?.toLocaleString()} sqm
+                    </p>
+                  </div>
+                  <div>
+                    <Label htmlFor="ownerId">Owner's ID</Label>
+                    <Input
+                      id="ownerId"
+                      value={formData.ownerId}
+                      onChange={(e) =>
+                        setFormData({ ...formData, ownerId: e.target.value })
+                      }
+                      placeholder="e.g., ID-12345"
+                    />
+                  </div>
 
-              <div>
-                <Label htmlFor="ownerId">Owner's ID</Label>
-                <Input
-                  id="ownerId"
-                  value={formData.ownerId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, ownerId: e.target.value })
-                  }
-                  placeholder="e.g., ID-12345"
-                />
-              </div>
+                  <div>
+                    <Label htmlFor="ownerPhone">
+                      Owner's Phone Number{" "}
+                      <span className="text-xs text-muted-foreground">
+                        (for SMS confirmation)
+                      </span>
+                    </Label>
+                    <Input
+                      id="ownerPhone"
+                      value={formData.ownerPhone}
+                      onChange={(e) =>
+                        setFormData({ ...formData, ownerPhone: e.target.value })
+                      }
+                      placeholder="e.g., 09171234567"
+                    />
+                  </div>
 
-              <div>
-                <Label htmlFor="ownerPhone">
-                  Owner's Phone Number{" "}
-                  <span className="text-xs text-muted-foreground">
-                    (for SMS confirmation)
-                  </span>
-                </Label>
-                <Input
-                  id="ownerPhone"
-                  value={formData.ownerPhone}
-                  onChange={(e) =>
-                    setFormData({ ...formData, ownerPhone: e.target.value })
-                  }
-                  placeholder="e.g., 09171234567"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="pin">
-                  Farm PIN{" "}
-                  <span className="text-xs text-muted-foreground">
-                    (For Data Confirmation)
-                  </span>
-                </Label>
-                <Input
-                  id="pin"
-                  type="password"
-                  value={formData.pin}
-                  onChange={(e) =>
-                    setFormData({ ...formData, pin: e.target.value })
-                  }
-                  placeholder="Enter PIN"
-                />
-              </div>
+                  <div>
+                    <Label htmlFor="pin">
+                      Farm PIN{" "}
+                      <span className="text-xs text-muted-foreground">
+                        (For Data Confirmation)
+                      </span>
+                    </Label>
+                    <Input
+                      id="pin"
+                      type="password"
+                      value={formData.pin}
+                      onChange={(e) =>
+                        setFormData({ ...formData, pin: e.target.value })
+                      }
+                      placeholder="Enter PIN"
+                    />
+                  </div>
+                </>
+              )}
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={handleCloseForm}>
-                Cancel
-              </Button>
-              <Button type="submit">
-                {editingFarm ? "Save Changes" : "Add Farm"}
-              </Button>
+              {formStep === 2 ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setFormStep(1)}
+                  >
+                    <ChevronLeft className="mr-2 h-4 w-4" />
+                    Back
+                  </Button>
+                  <Button type="submit">
+                    {editingFarm ? "Save Changes" : "Add Farm"}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleCloseForm}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit">
+                    Confirm Details
+                    <ChevronRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </>
+              )}
             </DialogFooter>
           </form>
         </DialogContent>
