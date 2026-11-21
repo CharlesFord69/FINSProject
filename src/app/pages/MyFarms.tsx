@@ -40,6 +40,7 @@ import {
   updateUser,
   loadMunicipalities,
   loadProvinces,
+  getAssignedMunicipalityIds,
 } from "../lib/storage"
 import { Farm, Municipality, Province } from "../types"
 import {
@@ -51,6 +52,7 @@ import {
   Trash2,
   AlertCircle,
   CheckCircle,
+  Lock,
 } from "lucide-react"
 import { toast } from "sonner"
 import { OtpConfirmDialog } from "../components/OtpConfirmDialog"
@@ -66,6 +68,15 @@ const emptyForm = {
   ownerPhone: "",
   pin: "",
   municipalityId: "",
+}
+
+const maskOwnerPhone = (value: string | number | null | undefined) => {
+  const phone = String(value ?? "")
+
+  if (!phone) return ""
+  if (phone.length <= 4) return "*".repeat(phone.length)
+
+  return `${phone.slice(0, 2)}${"*".repeat(phone.length - 4)}${phone.slice(-2)}`
 }
 
 export function MyFarms() {
@@ -91,8 +102,12 @@ export function MyFarms() {
     const currentUser = getCurrentUser()
     if (currentUser && currentUser.role === "user") {
       const allFarms = loadFarms()
+      const assignedMunicipalityIds = getAssignedMunicipalityIds(
+        currentUser,
+        allFarms,
+      )
       const myFarms = allFarms.filter((farm) =>
-        currentUser.assignedFarmIds.includes(farm.id),
+        assignedMunicipalityIds.includes(farm.municipalityId),
       )
       setFarms(myFarms)
     }
@@ -112,8 +127,22 @@ export function MyFarms() {
   }
 
   const openAdd = () => {
+    const currentUser = getCurrentUser()
+    const assignedMunicipalityIds = currentUser
+      ? getAssignedMunicipalityIds(currentUser)
+      : []
+
+    if (assignedMunicipalityIds.length === 0) {
+      toast.error("No municipality has been assigned to your account")
+      return
+    }
+
     setEditingFarm(null)
-    setFormData({ ...emptyForm })
+    setFormData({
+      ...emptyForm,
+      municipalityId:
+        assignedMunicipalityIds.length === 1 ? assignedMunicipalityIds[0] : "",
+    })
     setFormStep(1)
     setIsFormOpen(true)
   }
@@ -176,6 +205,10 @@ export function MyFarms() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const { name, location, width, length, manager, municipalityId } = formData
+    const currentUser = getCurrentUser()
+    const assignedMunicipalityIds = currentUser
+      ? getAssignedMunicipalityIds(currentUser)
+      : []
 
     if (
       !name ||
@@ -186,6 +219,15 @@ export function MyFarms() {
       !municipalityId
     ) {
       toast.error("Please fill in all required fields")
+      return
+    }
+
+    if (
+      !currentUser ||
+      currentUser.role !== "user" ||
+      !assignedMunicipalityIds.includes(municipalityId)
+    ) {
+      toast.error("You can only manage farms in your assigned municipality")
       return
     }
 
@@ -235,9 +277,6 @@ export function MyFarms() {
 
       doSaveFarm(name, location, areaSqm, manager, municipalityId)
     } else {
-      const currentUser = getCurrentUser()
-      if (!currentUser) return
-
       const newFarmId = addFarm({
         name,
         municipalityId,
@@ -485,14 +524,27 @@ export function MyFarms() {
                       onValueChange={(val) =>
                         setFormData({ ...formData, municipalityId: val })
                       }
+                      disabled={
+                        !!editingFarm ||
+                        (getCurrentUser()
+                          ? getAssignedMunicipalityIds(getCurrentUser()!)
+                              .length === 1
+                          : true)
+                      }
                     >
                       <SelectTrigger id="mun">
                         <SelectValue placeholder="Select municipality" />
                       </SelectTrigger>
                       <SelectContent className="max-h-60">
                         {provinces.map((prov) => {
+                          const currentUser = getCurrentUser()
+                          const assignedMunicipalityIds = currentUser
+                            ? getAssignedMunicipalityIds(currentUser)
+                            : []
                           const muns = municipalities.filter(
-                            (m) => m.provinceId === prov.id,
+                            (m) =>
+                              m.provinceId === prov.id &&
+                              assignedMunicipalityIds.includes(m.id),
                           )
                           return muns.map((mun) => (
                             <SelectItem key={mun.id} value={mun.id}>
@@ -628,17 +680,41 @@ export function MyFarms() {
                     <Label htmlFor="ownerPhone">
                       Owner's Phone Number{" "}
                       <span className="text-xs text-muted-foreground">
-                        (for SMS confirmation)
+                        {editingFarm
+                          ? "(locked for security)"
+                          : "(for SMS confirmation)"}
                       </span>
                     </Label>
-                    <Input
-                      id="ownerPhone"
-                      value={formData.ownerPhone}
-                      onChange={(e) =>
-                        setFormData({ ...formData, ownerPhone: e.target.value })
-                      }
-                      placeholder="e.g., 09171234567"
-                    />
+                    <div className="relative">
+                      <Input
+                        id="ownerPhone"
+                        value={
+                          editingFarm
+                            ? maskOwnerPhone(formData.ownerPhone)
+                            : formData.ownerPhone
+                        }
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            ownerPhone: e.target.value,
+                          })
+                        }
+                        readOnly={!!editingFarm}
+                        aria-readonly={!!editingFarm}
+                        className={
+                          editingFarm
+                            ? "cursor-not-allowed bg-slate-100 pr-10 text-slate-500"
+                            : undefined
+                        }
+                        placeholder="e.g., 09171234567"
+                      />
+                      {editingFarm && (
+                        <Lock
+                          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
                   </div>
 
                   <div>

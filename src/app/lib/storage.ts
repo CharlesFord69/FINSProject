@@ -73,6 +73,34 @@ export const getFarmById = (id: string): Farm | null => {
   return loadFarms().find((f) => f.id === id) || null;
 };
 
+export const getAssignedMunicipalityIds = (
+  user: User,
+  farms: Farm[] = loadFarms(),
+): string[] => {
+  if (user.role === 'admin') {
+    return [...new Set(farms.map((farm) => farm.municipalityId))];
+  }
+
+  return [
+    ...new Set(
+      farms
+        .filter((farm) => user.assignedFarmIds.includes(farm.id))
+        .map((farm) => farm.municipalityId),
+    ),
+  ];
+};
+
+export const canManageFarm = (
+  user: User | null,
+  farm: Farm | null,
+  farms: Farm[] = loadFarms(),
+): boolean => {
+  if (!user || !farm) return false;
+  if (user.role === 'admin') return true;
+
+  return getAssignedMunicipalityIds(user, farms).includes(farm.municipalityId);
+};
+
 export const addFarm = (farm: Omit<Farm, 'id'>): string => {
   const farms = loadFarms();
   const id = crypto.randomUUID();
@@ -537,6 +565,12 @@ export const updateUser = (id: string, updates: Partial<User>): User | null => {
 
   users[index] = { ...users[index], ...updates };
   saveUsers(users);
+
+  const currentUser = getCurrentUser();
+  if (currentUser?.id === id) {
+    setCurrentUser(users[index]);
+  }
+
   return users[index];
 };
 
@@ -609,4 +643,3 @@ function getInitialUsers(): User[] {
   // Return empty here so no temp credentials exist locally.
   return [];
 }
-

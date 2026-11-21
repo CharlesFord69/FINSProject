@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../components/ui/select';
-import { loadCages, saveCages, loadFarms, loadFishSpecies, getCurrentUser, loadMunicipalities, loadProvinces } from '../lib/storage';
+import { loadCages, saveCages, loadFarms, loadFishSpecies, getCurrentUser, loadMunicipalities, loadProvinces, getAssignedMunicipalityIds } from '../lib/storage';
 import { Cage, Farm, FishSpecies, Municipality, Province } from '../types';
 import { Plus, Edit, Trash2, Waves, Search, ChevronRight, Home, ArrowLeft, List, Grid } from 'lucide-react';
 import { toast } from 'sonner';
@@ -75,10 +75,11 @@ export function PondsCagesManagement() {
     // Filter cages based on user role
     let cagesData = allCages;
     if (currentUser?.role === 'user') {
-      // Regular users only see cages from their assigned farms
-      cagesData = allCages.filter(cage =>
-        currentUser.assignedFarmIds.includes(cage.farmId)
-      );
+      const assignedMunicipalityIds = getAssignedMunicipalityIds(currentUser, farmsData);
+      const visibleFarmIds = farmsData
+        .filter(farm => assignedMunicipalityIds.includes(farm.municipalityId))
+        .map(farm => farm.id);
+      cagesData = allCages.filter(cage => visibleFarmIds.includes(cage.farmId));
     }
 
     setCages(cagesData);

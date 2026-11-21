@@ -22,7 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
-import { getFarmById, getCagesByFarm, getMunicipalityById, addCage, updateCage, deleteCage, loadFishSpecies, updateFarm, getCurrentUser, addHarvestRecord, loadCages, saveCages } from '../lib/storage';
+import { getFarmById, getCagesByFarm, getMunicipalityById, addCage, updateCage, deleteCage, loadFishSpecies, updateFarm, getCurrentUser, addHarvestRecord, loadCages, saveCages, canManageFarm } from '../lib/storage';
 import { Farm, Cage } from '../types';
 import { ArrowLeft, Waves, Map, Plus, Edit, Trash2, AlertCircle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -75,14 +75,15 @@ export function FarmDetail() {
   useEffect(() => {
     if (farmId) {
       const farmData = getFarmById(farmId);
-      setFarm(farmData);
-      if (farmData) {
+      const accessibleFarm = canManageFarm(currentUser, farmData) ? farmData : null;
+      setFarm(accessibleFarm);
+      if (accessibleFarm) {
         loadCagesData();
-        const mun = getMunicipalityById(farmData.municipalityId);
+        const mun = getMunicipalityById(accessibleFarm.municipalityId);
         setMunicipalityName(mun?.name || '');
       }
     }
-  }, [farmId]);
+  }, [farmId, currentUser?.id]);
 
 
   const loadCagesData = () => {

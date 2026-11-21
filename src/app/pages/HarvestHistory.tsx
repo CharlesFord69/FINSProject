@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
-import { loadHarvestHistory, getCurrentUser, loadFarms } from '../lib/storage';
+import { loadHarvestHistory, getCurrentUser, loadFarms, getAssignedMunicipalityIds } from '../lib/storage';
 import { HarvestHistory as HarvestHistoryType, Farm } from '../types';
 import { CheckCircle, Calendar, Fish } from 'lucide-react';
 
@@ -21,9 +21,12 @@ export function HarvestHistory() {
 
     // Filter history based on user role
     if (currentUser?.role === 'user') {
-      // LGU users only see history for their assigned farms
+      const assignedMunicipalityIds = getAssignedMunicipalityIds(currentUser, farmsData);
+      const visibleFarmIds = farmsData
+        .filter((farm) => assignedMunicipalityIds.includes(farm.municipalityId))
+        .map((farm) => farm.id);
       const filteredHistory = allHistory.filter((record) =>
-        currentUser.assignedFarmIds.includes(record.farmId)
+        visibleFarmIds.includes(record.farmId)
       );
       setHistory(filteredHistory);
     } else {

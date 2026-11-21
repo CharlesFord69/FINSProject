@@ -29,6 +29,7 @@ import {
   getCurrentUser,
   getRestockHistoryByCage,
   getFarmById,
+  canManageFarm,
 } from '../lib/storage';
 import { Cage, Alert, RestockHistory } from '../types';
 import { ArrowLeft, AlertTriangle, RefreshCw } from 'lucide-react';
@@ -56,9 +57,13 @@ export function CageDetail() {
   useEffect(() => {
     if (id) {
       const cageData = getCageById(id);
-      setCage(cageData);
+      const farm = cageData ? getFarmById(cageData.farmId) : null;
+      const accessibleCage = canManageFarm(getCurrentUser(), farm)
+        ? cageData
+        : null;
+      setCage(accessibleCage);
 
-      if (cageData) {
+      if (accessibleCage) {
         setAlerts(loadAlerts().filter((a) => a.cageId === id && a.status === 'active'));
         setRestockHistory(getRestockHistoryByCage(id));
       }
