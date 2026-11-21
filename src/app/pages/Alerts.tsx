@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
-import { loadAlerts, updateAlert, loadCages, getCurrentUser, loadFarms, loadFishSpecies } from '../lib/storage';
+import { loadAlerts, updateAlert, loadCages, getCurrentUser, loadFarms, loadFishSpecies, getAssignedMunicipalityIds } from '../lib/storage';
 import { Alert, Cage, Farm, FishSpecies } from '../types';
 import { AlertTriangle, CheckCircle, Info } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
@@ -60,8 +60,11 @@ export function Alerts() {
 
     // Filter alerts based on user role
     if (currentUser?.role === 'user') {
-      // Users see only alerts for cages in their assigned farms
-      const userCages = allCages.filter(cage => currentUser.assignedFarmIds.includes(cage.farmId));
+      const assignedMunicipalityIds = getAssignedMunicipalityIds(currentUser, allFarms);
+      const visibleFarmIds = allFarms
+        .filter(farm => assignedMunicipalityIds.includes(farm.municipalityId))
+        .map(farm => farm.id);
+      const userCages = allCages.filter(cage => visibleFarmIds.includes(cage.farmId));
       const userCageIds = new Set(userCages.map(c => c.id));
       setAlerts(combinedAlerts.filter(alert => userCageIds.has(alert.cageId)));
     } else {

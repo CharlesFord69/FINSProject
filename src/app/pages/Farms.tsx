@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
-import { getMunicipalityById, getFarmsByMunicipality, getCagesByFarm, getProvinceById, getCurrentUser } from '../lib/storage';
+import { getMunicipalityById, getFarmsByMunicipality, getCagesByFarm, getProvinceById, getCurrentUser, getAssignedMunicipalityIds } from '../lib/storage';
 import { Municipality, Farm } from '../types';
 import { ArrowLeft, Warehouse, ChevronRight, AlertCircle, CheckCircle } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
@@ -33,10 +33,10 @@ export function Farms() {
 
       // Filter farms based on user role
       if (currentUser?.role === 'user') {
-        // Users can only see their assigned farms
-        allFarms = allFarms.filter((farm) =>
-          currentUser.assignedFarmIds.includes(farm.id)
-        );
+        const assignedMunicipalityIds = getAssignedMunicipalityIds(currentUser);
+        if (!assignedMunicipalityIds.includes(municipalityId)) {
+          allFarms = [];
+        }
       }
 
       setFarms(allFarms);

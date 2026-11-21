@@ -13,6 +13,7 @@ import {
   loadProvinces,
   loadFishSpecies,
   loadHarvestHistory,
+  getAssignedMunicipalityIds,
 } from '../lib/storage';
 import { Cage, Farm, Municipality, Province, FishSpecies } from '../types';
 import {
@@ -62,11 +63,11 @@ export function Dashboard() {
     let cagesData = allCages;
     let visibleFarmIds: string[] = [];
     if (currentUser?.role === 'user') {
-      // Regular users only see cages from their assigned farms
-      cagesData = allCages.filter(cage =>
-        currentUser.assignedFarmIds.includes(cage.farmId)
-      );
-      visibleFarmIds = currentUser.assignedFarmIds;
+      const assignedMunicipalityIds = getAssignedMunicipalityIds(currentUser, farmsData);
+      visibleFarmIds = farmsData
+        .filter(farm => assignedMunicipalityIds.includes(farm.municipalityId))
+        .map(farm => farm.id);
+      cagesData = allCages.filter(cage => visibleFarmIds.includes(cage.farmId));
     } else {
       // Admin sees all farms
       visibleFarmIds = farmsData.map(f => f.id);
