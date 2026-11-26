@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
-import { getProvinceById, getMunicipalitiesByProvince, getFarmsByMunicipality } from '../lib/storage';
+import { getProvinceById, getMunicipalitiesByProvince, getFarmsByMunicipality, getCurrentUser } from '../lib/storage';
 import { Province, Municipality } from '../types';
 import { ArrowLeft, Building2, ChevronRight } from 'lucide-react';
 
@@ -18,6 +18,10 @@ export function Municipalities() {
       setMunicipalities(getMunicipalitiesByProvince(provinceId));
     }
   }, [provinceId]);
+
+  if (getCurrentUser()?.role !== 'admin') {
+    return <Navigate to="/my-farms" replace />;
+  }
 
   if (!province) {
     return <div className="p-8 text-center">Province not found</div>;

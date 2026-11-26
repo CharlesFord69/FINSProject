@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { getMunicipalityById, getFarmsByMunicipality, getCagesByFarm, getProvinceById, getCurrentUser, getAssignedMunicipalityIds } from '../lib/storage';
@@ -25,6 +25,10 @@ export function Farms() {
       }
     }
   }, [municipalityId]);
+
+  if (currentUser?.role !== 'admin') {
+    return <Navigate to="/my-farms" replace />;
+  }
 
   const loadFarmsData = () => {
     if (municipalityId) {

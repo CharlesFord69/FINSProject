@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
-import { loadProvinces, getMunicipalitiesByProvince } from '../lib/storage';
+import { loadProvinces, getMunicipalitiesByProvince, getCurrentUser } from '../lib/storage';
 import { Province } from '../types';
 import { MapPin, ChevronRight } from 'lucide-react';
 
@@ -12,6 +12,10 @@ export function Provinces() {
   useEffect(() => {
     setProvinces(loadProvinces());
   }, []);
+
+  if (getCurrentUser()?.role !== 'admin') {
+    return <Navigate to="/my-farms" replace />;
+  }
 
   return (
     <div className="bg-gray-50">

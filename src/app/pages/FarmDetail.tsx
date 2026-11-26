@@ -500,9 +500,16 @@ export function FarmDetail() {
     <div className="bg-gray-50">
       <div className="bg-blue-600 text-white py-8 px-4">
         <div className="max-w-7xl mx-auto">
-          <Link to={`/farms/municipality/${farm.municipalityId}`} className="inline-flex items-center gap-2 text-blue-100 hover:text-white mb-4">
+          <Link
+            to={currentUser?.role === 'admin'
+              ? `/farms/municipality/${farm.municipalityId}`
+              : '/my-farms'}
+            className="inline-flex items-center gap-2 text-blue-100 hover:text-white mb-4"
+          >
             <ArrowLeft className="w-4 h-4" />
-            Back to {municipalityName}
+            {currentUser?.role === 'admin'
+              ? `Back to ${municipalityName}`
+              : 'Back to My Farms'}
           </Link>
           <div className="flex items-center justify-between">
             <div>

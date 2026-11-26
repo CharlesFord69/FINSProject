@@ -122,7 +122,7 @@ export function CageDetail() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-500 mb-4">Culture unit not found</p>
-          <Link to="/farms">
+          <Link to={getCurrentUser()?.role === 'admin' ? '/farms' : '/my-farms'}>
             <Button variant="outline">Back to Farms</Button>
           </Link>
         </div>
