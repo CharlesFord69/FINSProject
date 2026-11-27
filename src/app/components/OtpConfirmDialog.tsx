@@ -99,7 +99,7 @@ export function OtpConfirmDialog({
 
         <div className="space-y-3 py-2">
           <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-800">
-            <p className="font-medium">{dataType} data recorded for:</p>
+            <p className="font-medium">{dataType} request for:</p>
             <p className="text-blue-700">{farmName}</p>
             <p className="mt-1 text-xs text-blue-600">
               Ask the farm owner to check their SMS and share the code with you
