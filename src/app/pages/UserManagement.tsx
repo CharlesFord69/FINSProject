@@ -148,17 +148,9 @@ export function UserManagement() {
       return;
     }
 
-    // Check if the selected municipality is already assigned to another user
-    if (selectedMunicipality) {
-      const assignedToOtherUser = users.find((user) => {
-        if (editingUser && user.id === editingUser.id) return false;
-        return getAssignedMunicipalityIds(user, farms).includes(selectedMunicipality);
-      });
-
-      if (assignedToOtherUser) {
-        toast.error(`This municipality is already assigned to ${assignedToOtherUser.username}`);
-        return;
-      }
+    if (formData.role === 'user' && !selectedMunicipality) {
+      toast.error('Please assign a municipality to the LGU user');
+      return;
     }
 
     const municipalityAssignments = selectedMunicipality
@@ -244,27 +236,14 @@ export function UserManagement() {
     return filteredMunicipalities.map((municipality) => {
       const province = provinces.find((p) => p.id === municipality.provinceId);
       const farmCount = farms.filter((f) => f.municipalityId === municipality.id).length;
-      // Check if this municipality is already assigned to another user
-      const assignedToOtherUser = users.find((user) => {
-        // Skip the user being edited
-        if (editingUser && user.id === editingUser.id) return false;
-
-        // Check if this user has any farms from this municipality
-        return getAssignedMunicipalityIds(user, farms).includes(municipality.id);
-      });
-
-      const label = assignedToOtherUser
-        ? `${municipality.name} (already assigned to ${assignedToOtherUser.username})`
-        : `${municipality.name} (${farmCount} farms)`;
 
       return {
         value: municipality.id,
-        label,
+        label: `${municipality.name} (${farmCount} farms)`,
         group: province?.name,
-        disabled: !!assignedToOtherUser,
       };
     });
-  }, [municipalities, provinces, selectedProvince, farms, users, editingUser]);
+  }, [municipalities, provinces, selectedProvince, farms]);
 
   // Handle province selection
   const handleProvinceChange = (provinceIds: string[]) => {
