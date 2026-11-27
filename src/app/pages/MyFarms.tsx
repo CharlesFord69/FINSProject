@@ -41,6 +41,7 @@ import {
   loadMunicipalities,
   loadProvinces,
   getAssignedMunicipalityIds,
+  getMunicipalityAssignmentToken,
 } from "../lib/storage"
 import { Farm, Municipality, Province } from "../types"
 import {
@@ -309,10 +310,18 @@ export function MyFarms() {
 
     // Remove farm from user's assigned list
     if (currentUser) {
+      const municipalityAssignment = getMunicipalityAssignmentToken(
+        deletingFarm.municipalityId,
+      )
       updateUser(currentUser.id, {
-        assignedFarmIds: currentUser.assignedFarmIds.filter(
-          (id) => id !== deletingFarm.id,
-        ),
+        assignedFarmIds: [
+          ...new Set([
+            ...currentUser.assignedFarmIds.filter(
+              (id) => id !== deletingFarm.id,
+            ),
+            municipalityAssignment,
+          ]),
+        ],
       })
     }
 

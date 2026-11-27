@@ -21,7 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
-import { loadUsers, addUser, updateUser, deleteUser, loadFarms, loadMunicipalities, loadProvinces } from '../lib/storage';
+import { loadUsers, addUser, updateUser, deleteUser, loadFarms, loadMunicipalities, loadProvinces, getAssignedMunicipalityIds, getMunicipalityAssignmentToken } from '../lib/storage';
 import { User, Farm, Municipality, Province } from '../types';
 import { UserPlus, Edit, Trash2, Users, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
@@ -88,15 +88,7 @@ export function UserManagement() {
       });
       setSelectedFarmIds(user.assignedFarmIds);
 
-      // Determine selected municipality and province based on assigned farms
-      const userFarms = farms.filter((f) => user.assignedFarmIds.includes(f.id));
-      const municipalityIds = [...new Set(userFarms.map((f) => f.municipalityId))];
-
-      // Find the municipality where ALL farms are assigned
-      const fullySelectedMunicipality = municipalityIds.find((munId) => {
-        const municipalityFarms = farms.filter((f) => f.municipalityId === munId);
-        return municipalityFarms.every((f) => user.assignedFarmIds.includes(f.id));
-      });
+      const fullySelectedMunicipality = getAssignedMunicipalityIds(user, farms)[0];
 
       if (fullySelectedMunicipality) {
         setSelectedMunicipality(fullySelectedMunicipality);
@@ -158,13 +150,9 @@ export function UserManagement() {
 
     // Check if the selected municipality is already assigned to another user
     if (selectedMunicipality) {
-      const municipalityFarmIds = farms
-        .filter((f) => f.municipalityId === selectedMunicipality)
-        .map((f) => f.id);
-
       const assignedToOtherUser = users.find((user) => {
         if (editingUser && user.id === editingUser.id) return false;
-        return user.assignedFarmIds.some((farmId) => municipalityFarmIds.includes(farmId));
+        return getAssignedMunicipalityIds(user, farms).includes(selectedMunicipality);
       });
 
       if (assignedToOtherUser) {
@@ -173,12 +161,19 @@ export function UserManagement() {
       }
     }
 
+    const municipalityAssignments = selectedMunicipality
+      ? [
+          getMunicipalityAssignmentToken(selectedMunicipality),
+          ...selectedFarmIds.filter((id) => !id.startsWith('municipality:')),
+        ]
+      : [];
+
     if (editingUser) {
       const updates: Partial<User> = {
         username: formData.username,
         role: formData.role,
         twoFactorEnabled: formData.twoFactorEnabled,
-        assignedFarmIds: selectedFarmIds,
+        assignedFarmIds: municipalityAssignments,
       };
 
       if (formData.password) {
@@ -195,7 +190,7 @@ export function UserManagement() {
           username: formData.username,
           password: hashed,
           role: 'user',
-          assignedFarmIds: selectedFarmIds,
+          assignedFarmIds: municipalityAssignments,
           twoFactorEnabled: formData.twoFactorEnabled,
         });
       });
@@ -238,17 +233,13 @@ export function UserManagement() {
     return filteredMunicipalities.map((municipality) => {
       const province = provinces.find((p) => p.id === municipality.provinceId);
       const farmCount = farms.filter((f) => f.municipalityId === municipality.id).length;
-      const municipalityFarmIds = farms
-        .filter((f) => f.municipalityId === municipality.id)
-        .map((f) => f.id);
-
       // Check if this municipality is already assigned to another user
       const assignedToOtherUser = users.find((user) => {
         // Skip the user being edited
         if (editingUser && user.id === editingUser.id) return false;
 
         // Check if this user has any farms from this municipality
-        return user.assignedFarmIds.some((farmId) => municipalityFarmIds.includes(farmId));
+        return getAssignedMunicipalityIds(user, farms).includes(municipality.id);
       });
 
       const label = assignedToOtherUser
@@ -284,7 +275,10 @@ export function UserManagement() {
       const farmIds = farms
         .filter((farm) => farm.municipalityId === municipalityId)
         .map((farm) => farm.id);
-      setSelectedFarmIds(farmIds);
+      setSelectedFarmIds([
+        getMunicipalityAssignmentToken(municipalityId),
+        ...farmIds,
+      ]);
     } else {
       setSelectedFarmIds([]);
     }
@@ -314,7 +308,9 @@ export function UserManagement() {
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {users.map((user) => {
-            const assignedFarmCount = user.assignedFarmIds.length;
+            const assignedFarmCount = farms.filter((farm) =>
+              user.assignedFarmIds.includes(farm.id)
+            ).length;
 
             return (
               <Card key={user.id} className="hover:shadow-lg transition-shadow">

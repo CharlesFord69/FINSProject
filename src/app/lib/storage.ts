@@ -73,6 +73,12 @@ export const getFarmById = (id: string): Farm | null => {
   return loadFarms().find((f) => f.id === id) || null;
 };
 
+const MUNICIPALITY_ASSIGNMENT_PREFIX = 'municipality:';
+
+export const getMunicipalityAssignmentToken = (
+  municipalityId: string,
+): string => `${MUNICIPALITY_ASSIGNMENT_PREFIX}${municipalityId}`;
+
 export const getAssignedMunicipalityIds = (
   user: User,
   farms: Farm[] = loadFarms(),
@@ -83,9 +89,14 @@ export const getAssignedMunicipalityIds = (
 
   return [
     ...new Set(
-      farms
-        .filter((farm) => user.assignedFarmIds.includes(farm.id))
-        .map((farm) => farm.municipalityId),
+      [
+        ...user.assignedFarmIds
+          .filter((id) => id.startsWith(MUNICIPALITY_ASSIGNMENT_PREFIX))
+          .map((id) => id.slice(MUNICIPALITY_ASSIGNMENT_PREFIX.length)),
+        ...farms
+          .filter((farm) => user.assignedFarmIds.includes(farm.id))
+          .map((farm) => farm.municipalityId),
+      ].filter(Boolean),
     ),
   ];
 };
