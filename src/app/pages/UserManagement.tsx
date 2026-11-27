@@ -155,6 +155,7 @@ export function UserManagement() {
 
     if (selectedMunicipality) {
       const assignedToOtherUser = users.find((user) => {
+        if (user.role !== 'user') return false;
         if (editingUser && user.id === editingUser.id) return false;
         return getAssignedMunicipalityIds(user, farms).includes(selectedMunicipality);
       });
@@ -251,6 +252,7 @@ export function UserManagement() {
       const province = provinces.find((p) => p.id === municipality.provinceId);
       const farmCount = farms.filter((f) => f.municipalityId === municipality.id).length;
       const assignedToOtherUser = users.find((user) => {
+        if (user.role !== 'user') return false;
         if (editingUser && user.id === editingUser.id) return false;
         return getAssignedMunicipalityIds(user, farms).includes(municipality.id);
       });
