@@ -587,8 +587,10 @@ export const updateUser = (id: string, updates: Partial<User>): User | null => {
 
 export const deleteUser = (id: string): boolean => {
   const users = loadUsers();
+  const user = users.find((candidate) => candidate.id === id);
+  if (!user || user.role === 'admin') return false;
+
   const filtered = users.filter((u) => u.id !== id);
-  if (filtered.length === users.length) return false;
 
   saveUsers(filtered);
   return true;

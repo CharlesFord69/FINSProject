@@ -202,13 +202,24 @@ export function UserManagement() {
   };
 
   const handleDeleteClick = (user: User) => {
+    if (user.role === 'admin') {
+      toast.error('Admin accounts cannot be deleted');
+      return;
+    }
+
     setUserToDelete(user);
     setIsDeleteDialogOpen(true);
   };
 
   const confirmDelete = () => {
     if (userToDelete) {
-      deleteUser(userToDelete.id);
+      if (!deleteUser(userToDelete.id)) {
+        toast.error('Admin accounts cannot be deleted');
+        setIsDeleteDialogOpen(false);
+        setUserToDelete(null);
+        return;
+      }
+
       toast.success(`User ${userToDelete.username} deleted successfully`);
       loadData();
       setIsDeleteDialogOpen(false);
@@ -339,8 +350,20 @@ export function UserManagement() {
                         variant="ghost"
                         onClick={() => handleDeleteClick(user)}
                         className="h-8 w-8 p-0"
+                        disabled={user.role === 'admin'}
+                        title={
+                          user.role === 'admin'
+                            ? 'Admin accounts cannot be deleted'
+                            : 'Delete user'
+                        }
                       >
-                        <Trash2 className="h-4 w-4 text-red-500" />
+                        <Trash2
+                          className={`h-4 w-4 ${
+                            user.role === 'admin'
+                              ? 'text-gray-300'
+                              : 'text-red-500'
+                          }`}
+                        />
                       </Button>
                     </div>
                   </div>
@@ -466,11 +489,12 @@ export function UserManagement() {
                 </div>
               </div>
 
-              <div className="space-y-4">
-                <div>
-                  <Label className="mb-2 block">
-                    Assigned Province
-                  </Label>
+              {formData.role === 'user' && (
+                <div className="space-y-4">
+                  <div>
+                    <Label className="mb-2 block">
+                      Assigned Province
+                    </Label>
                     <Combobox
                       options={provinceOptions}
                       value={selectedProvince ? [selectedProvince] : []}
@@ -482,11 +506,11 @@ export function UserManagement() {
                     />
                   </div>
 
-                {selectedProvince && (
-                  <div>
-                    <Label className="mb-2 block">
-                      Assigned Municipality
-                    </Label>
+                  {selectedProvince && (
+                    <div>
+                      <Label className="mb-2 block">
+                        Assigned Municipality
+                      </Label>
                       <Combobox
                         options={municipalityOptions}
                         value={selectedMunicipality ? [selectedMunicipality] : []}
@@ -497,11 +521,14 @@ export function UserManagement() {
                         multiple={false}
                       />
                       <p className="text-xs text-gray-500 mt-1">
-                        {selectedFarmIds.length} farm(s) will be assigned
+                        {farms.filter((farm) =>
+                          selectedFarmIds.includes(farm.id)
+                        ).length} farm(s) will be assigned
                       </p>
                     </div>
                   )}
                 </div>
+              )}
             </div>
 
             <DialogFooter>
