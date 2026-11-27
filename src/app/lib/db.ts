@@ -16,13 +16,15 @@ import type {
 // Seed data
 // ---------------------------------------------------------------------------
 
-const CAGAYAN_FARM_IDS = Array.from({ length: 6 }, (_, m) =>
-  Array.from({ length: 3 }, (_, f) => `farm-mun-prov2-${m + 1}-${f + 1}`)
-).flat();
+const CAGAYAN_FARM_IDS = [
+  "municipality:mun-prov2-1",
+  ...Array.from({ length: 3 }, (_, f) => `farm-mun-prov2-1-${f + 1}`),
+];
 
-const ISABELA_FARM_IDS = Array.from({ length: 6 }, (_, m) =>
-  Array.from({ length: 3 }, (_, f) => `farm-mun-prov3-${m + 1}-${f + 1}`)
-).flat();
+const ISABELA_FARM_IDS = [
+  "municipality:mun-prov3-1",
+  ...Array.from({ length: 3 }, (_, f) => `farm-mun-prov3-1-${f + 1}`),
+];
 
 async function buildSeedUsers(): Promise<User[]> {
   const accounts = [

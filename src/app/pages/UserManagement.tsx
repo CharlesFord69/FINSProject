@@ -153,6 +153,20 @@ export function UserManagement() {
       return;
     }
 
+    if (selectedMunicipality) {
+      const assignedToOtherUser = users.find((user) => {
+        if (editingUser && user.id === editingUser.id) return false;
+        return getAssignedMunicipalityIds(user, farms).includes(selectedMunicipality);
+      });
+
+      if (assignedToOtherUser) {
+        toast.error(
+          `This municipality is already managed by ${assignedToOtherUser.username}`
+        );
+        return;
+      }
+    }
+
     const municipalityAssignments = selectedMunicipality
       ? [
           getMunicipalityAssignmentToken(selectedMunicipality),
@@ -236,14 +250,21 @@ export function UserManagement() {
     return filteredMunicipalities.map((municipality) => {
       const province = provinces.find((p) => p.id === municipality.provinceId);
       const farmCount = farms.filter((f) => f.municipalityId === municipality.id).length;
+      const assignedToOtherUser = users.find((user) => {
+        if (editingUser && user.id === editingUser.id) return false;
+        return getAssignedMunicipalityIds(user, farms).includes(municipality.id);
+      });
 
       return {
         value: municipality.id,
-        label: `${municipality.name} (${farmCount} farms)`,
+        label: assignedToOtherUser
+          ? `${municipality.name} (managed by ${assignedToOtherUser.username})`
+          : `${municipality.name} (${farmCount} farms)`,
         group: province?.name,
+        disabled: !!assignedToOtherUser,
       };
     });
-  }, [municipalities, provinces, selectedProvince, farms]);
+  }, [municipalities, provinces, selectedProvince, farms, users, editingUser]);
 
   // Handle province selection
   const handleProvinceChange = (provinceIds: string[]) => {
