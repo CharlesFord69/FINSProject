@@ -3,7 +3,6 @@ import { hashPassword } from "./crypto";
 import {
   getInitialProvinces,
   getInitialMunicipalities,
-  getInitialFarms,
   getInitialFishSpecies,
 } from "./storage";
 import type {
@@ -136,14 +135,8 @@ export async function initFromDB(): Promise<void> {
     setLocal("aqua_municipalities", municipalities.map(dbMunicipalityToApp));
   }
 
-  // Seed farms (78 farms across all municipalities)
-  if (!farms || farms.length === 0) {
-    const seed = getInitialFarms();
-    await syncFarms(seed);
-    setLocal("aqua_farms", seed);
-  } else {
-    setLocal("aqua_farms", farms.map(dbFarmToApp));
-  }
+  // Farms are user-managed and may intentionally be empty.
+  setLocal("aqua_farms", (farms ?? []).map(dbFarmToApp));
 
   // Seed fish species
   if (!species || species.length === 0) {
