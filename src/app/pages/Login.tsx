@@ -48,7 +48,7 @@ export function Login() {
     } else {
       setCurrentUser({ ...user, lastLogin: new Date().toISOString() });
       toast.success(`Welcome, ${user.username}!`);
-      navigate('/');
+      navigate(user.role === 'admin' ? '/' : '/my-farms');
     }
   };
 
@@ -61,7 +61,7 @@ export function Login() {
         lastLogin: new Date().toISOString(),
       });
       toast.success(`Welcome, ${pendingUser.username}!`);
-      navigate('/');
+      navigate(pendingUser.role === 'admin' ? '/' : '/my-farms');
     } else {
       toast.error('Invalid 2FA code');
     }

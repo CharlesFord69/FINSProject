@@ -85,7 +85,7 @@ export function UserManagement() {
         username: user.username,
         password: '', // Don't show password for security
         confirmPassword: '',
-        role: user.role,
+        role: user.role === 'admin' ? managedRole : user.role,
         twoFactorEnabled: user.twoFactorEnabled,
       });
       setSelectedFarmIds(user.assignedFarmIds);

@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import {
   loadCages,
-  loadProduction,
   getCurrentUser,
   loadFarms,
   loadMunicipalities,
@@ -15,7 +14,11 @@ import {
   loadHarvestHistory,
   getAssignedMunicipalityIds,
 } from '../lib/storage';
-import { Cage, Farm, Municipality, Province, FishSpecies } from '../types';
+import { Cage, Farm, Municipality, Province, FishSpecies, HarvestHistory } from '../types';
+import {
+  AdvancedDashboardFilter,
+  type DashboardFilterState,
+} from '../components/AdvancedDashboardFilter';
 import {
   Database,
   Fish,
@@ -31,6 +34,15 @@ import {
 } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
 
+const emptyFilters: DashboardFilterState = {
+  region: '',
+  provinceId: '',
+  municipalityId: '',
+  farmId: '',
+  years: [],
+  species: [],
+};
+
 export function Dashboard() {
   const currentUser = getCurrentUser();
   const [cages, setCages] = useState<Cage[]>([]);
@@ -38,13 +50,12 @@ export function Dashboard() {
   const [municipalities, setMunicipalities] = useState<Municipality[]>([]);
   const [provinces, setProvinces] = useState<Province[]>([]);
   const [fishSpecies, setFishSpecies] = useState<FishSpecies[]>([]);
+  const [harvestHistory, setHarvestHistory] = useState<HarvestHistory[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [stats, setStats] = useState({
-    totalCages: 0,
-    activeCages: 0,
-    availableHarvest: 0,
-    totalHarvest: 0,
-  });
+  const [draftFilters, setDraftFilters] =
+    useState<DashboardFilterState>(emptyFilters);
+  const [appliedFilters, setAppliedFilters] =
+    useState<DashboardFilterState>(emptyFilters);
 
   // Navigation state
   const [selectedOwner, setSelectedOwner] = useState<string | null>(null);
@@ -73,37 +84,18 @@ export function Dashboard() {
       visibleFarmIds = farmsData.map(f => f.id);
     }
 
+    const visibleFarms = farmsData.filter((farm) =>
+      visibleFarmIds.includes(farm.id)
+    );
+
     setCages(cagesData);
-    setFarms(farmsData);
+    setFarms(visibleFarms);
     setMunicipalities(municipalitiesData);
     setProvinces(provincesData);
     setFishSpecies(speciesData);
-
-    const activeCages = cagesData.filter((c) => c.status === 'active');
-    const availableHarvest = cagesData.reduce((sum, c) => sum + (c.currentPopulation || 0), 0);
-
-    // Calculate total harvest for the current month from harvest history
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
-
-    const totalHarvest = harvestHistory
-      .filter(h => {
-        // Filter by visible farms
-        if (!visibleFarmIds.includes(h.farmId)) return false;
-
-        // Filter by current month
-        const harvestDate = new Date(h.harvestDate);
-        return harvestDate.getMonth() === currentMonth && harvestDate.getFullYear() === currentYear;
-      })
-      .reduce((sum, h) => sum + h.harvestedQuantity, 0);
-
-    setStats({
-      totalCages: cagesData.length,
-      activeCages: activeCages.length,
-      availableHarvest,
-      totalHarvest,
-    });
+    setHarvestHistory(
+      harvestHistory.filter((record) => visibleFarmIds.includes(record.farmId))
+    );
   }, []);
 
   // Navigation handlers
@@ -130,16 +122,244 @@ export function Dashboard() {
     };
   };
 
-  const filteredCages = cages.filter((cage) => {
-    const locationInfo = getLocationInfo(cage);
-    const matchesSearch = searchTerm === '' ||
-                         cage.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         (cage.species && cage.species.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                         locationInfo.province.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         locationInfo.municipality.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         locationInfo.farm.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesSearch;
-  });
+  const getYear = (value?: string) => {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : String(date.getFullYear());
+  };
+
+  const locationOptions = React.useMemo(() => {
+    const farmMunicipalityIds = new Set(farms.map((farm) => farm.municipalityId));
+    const availableMunicipalities = municipalities.filter((municipality) =>
+      farmMunicipalityIds.has(municipality.id)
+    );
+    const availableProvinceIds = new Set(
+      availableMunicipalities.map((municipality) => municipality.provinceId)
+    );
+    const availableProvinces = provinces.filter((province) =>
+      availableProvinceIds.has(province.id)
+    );
+    const regions = [...new Set(availableProvinces.map((province) => province.region))]
+      .sort()
+      .map((region) => ({ value: region, label: region }));
+    const filteredProvinces = availableProvinces
+      .filter(
+        (province) =>
+          !draftFilters.region || province.region === draftFilters.region
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const filteredMunicipalities = availableMunicipalities
+      .filter((municipality) => {
+        const province = availableProvinces.find(
+          (item) => item.id === municipality.provinceId
+        );
+        if (
+          draftFilters.region &&
+          province?.region !== draftFilters.region
+        ) {
+          return false;
+        }
+        return (
+          !draftFilters.provinceId ||
+          municipality.provinceId === draftFilters.provinceId
+        );
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const filteredFarms = farms
+      .filter((farm) => {
+        const municipality = municipalities.find(
+          (item) => item.id === farm.municipalityId
+        );
+        const province = provinces.find(
+          (item) => item.id === municipality?.provinceId
+        );
+        if (draftFilters.region && province?.region !== draftFilters.region) {
+          return false;
+        }
+        if (
+          draftFilters.provinceId &&
+          municipality?.provinceId !== draftFilters.provinceId
+        ) {
+          return false;
+        }
+        return (
+          !draftFilters.municipalityId ||
+          farm.municipalityId === draftFilters.municipalityId
+        );
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    return {
+      regions,
+      provinces: filteredProvinces.map((province) => ({
+        value: province.id,
+        label: province.name,
+      })),
+      municipalities: filteredMunicipalities.map((municipality) => ({
+        value: municipality.id,
+        label: municipality.name,
+      })),
+      farms: filteredFarms.map((farm) => ({
+        value: farm.id,
+        label: farm.name,
+      })),
+    };
+  }, [farms, municipalities, provinces, draftFilters]);
+
+  const availableYears = React.useMemo(() => {
+    const values = new Set<string>();
+    farms.forEach((farm) => {
+      const year = getYear(farm.established);
+      if (year) values.add(year);
+    });
+    cages.forEach((cage) => {
+      [getYear(cage.stockingDate), getYear(cage.harvestDate)].forEach(
+        (year) => year && values.add(year)
+      );
+    });
+    harvestHistory.forEach((record) => {
+      [getYear(record.harvestDate), getYear(record.timestamp)].forEach(
+        (year) => year && values.add(year)
+      );
+    });
+    return [...values].sort((a, b) => Number(b) - Number(a));
+  }, [cages, farms, harvestHistory]);
+
+  const availableSpecies = React.useMemo(
+    () =>
+      [
+        ...new Set([
+          ...fishSpecies.map((item) => item.name),
+          ...cages.flatMap((cage) => (cage.species ? [cage.species] : [])),
+        ]),
+      ].sort((a, b) => a.localeCompare(b)),
+    [cages, fishSpecies]
+  );
+
+  const filteredCages = React.useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLowerCase();
+
+    return cages.filter((cage) => {
+      const farm = farms.find((item) => item.id === cage.farmId);
+      if (!farm) return false;
+      const municipality = municipalities.find(
+        (item) => item.id === farm.municipalityId
+      );
+      const province = provinces.find(
+        (item) => item.id === municipality?.provinceId
+      );
+      const cageYears = new Set(
+        [
+          getYear(cage.stockingDate),
+          getYear(cage.harvestDate),
+          getYear(farm.established),
+          ...harvestHistory
+            .filter((record) => record.cageId === cage.id)
+            .flatMap((record) => [
+              getYear(record.harvestDate),
+              getYear(record.timestamp),
+            ]),
+        ].filter(Boolean) as string[]
+      );
+
+      const matchesSearch =
+        !normalizedSearch ||
+        [
+          cage.name,
+          cage.species,
+          farm.name,
+          farm.manager,
+          municipality?.name,
+          province?.name,
+          province?.region,
+        ].some((value) => value?.toLowerCase().includes(normalizedSearch));
+
+      return (
+        matchesSearch &&
+        (!appliedFilters.region ||
+          province?.region === appliedFilters.region) &&
+        (!appliedFilters.provinceId ||
+          province?.id === appliedFilters.provinceId) &&
+        (!appliedFilters.municipalityId ||
+          municipality?.id === appliedFilters.municipalityId) &&
+        (!appliedFilters.farmId || farm.id === appliedFilters.farmId) &&
+        (appliedFilters.years.length === 0 ||
+          appliedFilters.years.some((year) => cageYears.has(year))) &&
+        (appliedFilters.species.length === 0 ||
+          Boolean(cage.species && appliedFilters.species.includes(cage.species)))
+      );
+    });
+  }, [
+    appliedFilters,
+    cages,
+    farms,
+    harvestHistory,
+    municipalities,
+    provinces,
+    searchTerm,
+  ]);
+
+  const stats = React.useMemo(() => {
+    const filteredCageIds = new Set(filteredCages.map((cage) => cage.id));
+    const now = new Date();
+    const totalHarvest = harvestHistory
+      .filter((record) => {
+        if (!filteredCageIds.has(record.cageId)) return false;
+        const date = new Date(record.harvestDate);
+        return (
+          date.getMonth() === now.getMonth() &&
+          date.getFullYear() === now.getFullYear()
+        );
+      })
+      .reduce((sum, record) => sum + record.harvestedQuantity, 0);
+
+    return {
+      totalCages: filteredCages.length,
+      activeCages: filteredCages.filter((cage) => cage.status === 'active')
+        .length,
+      availableHarvest: filteredCages.reduce(
+        (sum, cage) => sum + (cage.currentPopulation || 0),
+        0
+      ),
+      totalHarvest,
+    };
+  }, [filteredCages, harvestHistory]);
+
+  const getAppliedLabel = (
+    key: keyof DashboardFilterState,
+    value: string | string[]
+  ) => {
+    const labels: Record<keyof DashboardFilterState, string> = {
+      region: 'Region',
+      provinceId: 'Province',
+      municipalityId: 'Municipality',
+      farmId: 'Farm',
+      years: 'Year',
+      species: 'Species',
+    };
+    const optionCollections = {
+      provinceId: provinces,
+      municipalityId: municipalities,
+      farmId: farms,
+    };
+    let displayValue = Array.isArray(value) ? value.join(', ') : value;
+    if (
+      !Array.isArray(value) &&
+      key !== 'region' &&
+      key !== 'years' &&
+      key !== 'species'
+    ) {
+      displayValue =
+        optionCollections[key].find((item) => item.id === value)?.name || value;
+    }
+    return `${labels[key]}: ${displayValue}`;
+  };
+
+  const removeAppliedFilter = (key: keyof DashboardFilterState) => {
+    const clearedValue = key === 'years' || key === 'species' ? [] : '';
+    setAppliedFilters((current) => ({ ...current, [key]: clearedValue }));
+    setDraftFilters((current) => ({ ...current, [key]: clearedValue }));
+  };
 
   // Group cages by Owner
   const groupedByOwner = React.useMemo(() => {
@@ -159,6 +379,10 @@ export function Dashboard() {
 
     return groups;
   }, [filteredCages, farms]);
+
+  if (currentUser?.role !== 'admin') {
+    return <Navigate to="/my-farms" replace />;
+  }
 
   return (
     <div className="bg-gray-50">
@@ -246,15 +470,41 @@ export function Dashboard() {
         {/* Search */}
         <Card className="mb-6">
           <CardContent className="pt-6">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-              <Input
-                placeholder="Search by name, province, municipality, farm, or species..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-              />
-            </div>
+            <AdvancedDashboardFilter
+              searchControl={
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder="Search by name, province, municipality, farm, or species..."
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+              }
+              draft={draftFilters}
+              applied={appliedFilters}
+              regions={locationOptions.regions}
+              provinces={locationOptions.provinces}
+              municipalities={locationOptions.municipalities}
+              farms={locationOptions.farms}
+              years={availableYears}
+              species={availableSpecies}
+              onDraftChange={setDraftFilters}
+              onApply={() =>
+                setAppliedFilters({
+                  ...draftFilters,
+                  years: [...draftFilters.years],
+                  species: [...draftFilters.species],
+                })
+              }
+              onReset={() => {
+                setDraftFilters(emptyFilters);
+                setAppliedFilters(emptyFilters);
+              }}
+              onRemove={removeAppliedFilter}
+              getAppliedLabel={getAppliedLabel}
+            />
           </CardContent>
         </Card>
 
@@ -381,7 +631,14 @@ export function Dashboard() {
                         const ownerId = farm?.ownerId || `OID-${farm?.id.slice(0, 8)}`;
                         const farmArea = farm?.area || 0;
                         // Get species data by matching the species name
-                        const species = cage.species ? fishSpecies.find(s => s.name.toLowerCase() === cage.species.toLowerCase()) : null;
+                        const cageSpecies = cage.species;
+                        const species = cageSpecies
+                          ? fishSpecies.find(
+                              (item) =>
+                                item.name.toLowerCase() ===
+                                cageSpecies.toLowerCase()
+                            )
+                          : null;
                         const mortalityRate = species ? species.mortalityRate / 100 : 0.15; // Default to 15% if not found
                         const estimatedHarvest = cage.currentPopulation ? Math.round(cage.currentPopulation * (1 - mortalityRate)) : 0;
 
