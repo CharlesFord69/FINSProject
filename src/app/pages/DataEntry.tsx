@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect } from "react"
 import { useNavigate, useSearchParams, Link } from "react-router"
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Button } from "../components/ui/button"
@@ -11,16 +11,12 @@ import {
   addFishHealth,
   addFeeding,
   addProduction,
-  getFarmById,
 } from "../lib/storage"
 import { Cage } from "../types"
 import {
   checkWaterQualityThresholds,
   checkFishHealthStatus,
 } from "../lib/alertSystem"
-import { OtpConfirmDialog } from "../components/OtpConfirmDialog"
-import { PinConfirmDialog } from "../components/PinConfirmDialog"
-import { generateOTP, sendOwnerConfirmationSMS } from "../lib/sms"
 import { toast } from "sonner"
 import { ArrowLeft } from "lucide-react"
 
@@ -76,24 +72,6 @@ export function DataEntry() {
     notes: "",
   })
 
-  // PIN state
-  const [pinOpen, setPinOpen] = useState(false)
-  const [pinFarmName, setPinFarmName] = useState("")
-  const [pinHasPin, setPinHasPin] = useState(false)
-  const [pinVerifyFn, setPinVerifyFn] = useState<((
-    pin: string,
-  ) => boolean) | null>(null)
-  const [afterPinFn, setAfterPinFn] = useState<(() => void) | null>(null)
-
-  // OTP state
-  const [otpOpen, setOtpOpen] = useState(false)
-  const [otpCode, setOtpCode] = useState("")
-  const [otpFarmName, setOtpFarmName] = useState("")
-  const [otpPhone, setOtpPhone] = useState("")
-  const [otpDataType, setOtpDataType] = useState("")
-  const [otpExpiresAt, setOtpExpiresAt] = useState(0)
-  const [pendingSave, setPendingSave] = useState<(() => void) | null>(null)
-
   useEffect(() => {
     setCages(loadCages())
   }, [])
@@ -104,84 +82,8 @@ export function DataEntry() {
     }
   }, [preselectedCageId])
 
-  const getFarmForSelectedCage = () => {
-    const cage = loadCages().find((c) => c.id === selectedCageId)
-    return cage ? getFarmById(cage.farmId) : null
-  }
-
-  const withOwnerConfirmation = useCallback(
-    async (
-      dataTypeLabel: string,
-      saveFn: () => void,
-      farm: ReturnType<typeof getFarmById>,
-    ) => {
-      if (!farm?.ownerPhone) {
-        saveFn()
-        return
-      }
-
-      const otp = generateOTP()
-      toast.loading("Sending SMS to farm owner…")
-      const result = await sendOwnerConfirmationSMS(
-        farm.ownerPhone,
-        otp,
-        dataTypeLabel,
-        farm.name,
-      )
-      toast.dismiss()
-
-      if (!result.success) {
-        toast.error(
-          `Failed to send SMS: ${result.error ?? "unknown error"}. No data was saved.`,
-        )
-        return
-      }
-
-      toast.success(
-        result.status === "sent"
-          ? "SMS sent to farm owner. Ask them for the code."
-          : "SMS accepted by UniSMS and queued for delivery. Keep this window open while the owner waits for the code.",
-      )
-      setOtpCode(otp)
-      setOtpPhone(farm.ownerPhone)
-      setOtpFarmName(farm.name)
-      setOtpDataType(dataTypeLabel)
-      setOtpExpiresAt(Date.now() + 10 * 60 * 1000)
-      setPendingSave(() => saveFn)
-      setOtpOpen(true)
-    },
-    [],
-  )
-
-  const withPinThenOtp = (dataTypeLabel: string, saveFn: () => void) => {
-    const farm = getFarmForSelectedCage()
-    const farmName = farm?.name ?? "this farm"
-    const hasPin = !!farm?.pin
-
-    setPinFarmName(farmName)
-    setPinHasPin(hasPin)
-    setPinVerifyFn(() => (entered: string) => hasPin && entered === farm!.pin)
-    setAfterPinFn(
-      hasPin
-        ? () => () => withOwnerConfirmation(dataTypeLabel, saveFn, farm!)
-        : null,
-    )
-    setPinOpen(true)
-  }
-
-  const handleOtpConfirmed = () => {
-    setOtpOpen(false)
-    if (pendingSave) {
-      pendingSave()
-      setPendingSave(null)
-    }
-  }
-
-  const handleOtpCancel = () => {
-    setOtpOpen(false)
-    setPendingSave(null)
-    toast.info("Data entry cancelled — owner did not confirm.")
-  }
+  const saveWithoutConfirmation = (_dataTypeLabel: string, saveFn: () => void) =>
+    saveFn()
 
   const handleWaterQualitySubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -189,7 +91,7 @@ export function DataEntry() {
       toast.error("Please select a cage and enter your name")
       return
     }
-    withPinThenOtp("Water Quality", () => {
+    saveWithoutConfirmation("Water Quality", () => {
       const record = addWaterQuality({
         cageId: selectedCageId,
         timestamp: new Date().toISOString(),
@@ -217,7 +119,7 @@ export function DataEntry() {
       toast.error("Please select a cage and enter your name")
       return
     }
-    withPinThenOtp("Fish Health", () => {
+    saveWithoutConfirmation("Fish Health", () => {
       const record = addFishHealth({
         cageId: selectedCageId,
         timestamp: new Date().toISOString(),
@@ -247,7 +149,7 @@ export function DataEntry() {
       toast.error("Please select a cage and enter your name")
       return
     }
-    withPinThenOtp("Feeding", () => {
+    saveWithoutConfirmation("Feeding", () => {
       addFeeding({
         cageId: selectedCageId,
         timestamp: new Date().toISOString(),
@@ -270,7 +172,7 @@ export function DataEntry() {
       toast.error("Please select a cage and enter your name")
       return
     }
-    withPinThenOtp("Production", () => {
+    saveWithoutConfirmation("Production", () => {
       addProduction({
         cageId: selectedCageId,
         timestamp: new Date().toISOString(),
@@ -305,32 +207,6 @@ export function DataEntry() {
 
   return (
     <>
-      <PinConfirmDialog
-        open={pinOpen}
-        farmName={pinFarmName}
-        hasPinConfigured={pinHasPin}
-        verify={pinVerifyFn ?? (() => false)}
-        onConfirmed={() => {
-          setPinOpen(false)
-          if (afterPinFn) afterPinFn()
-          setAfterPinFn(null)
-        }}
-        onCancel={() => {
-          setPinOpen(false)
-          setAfterPinFn(null)
-          toast.info("Data entry cancelled.")
-        }}
-      />
-      <OtpConfirmDialog
-        open={otpOpen}
-        phone={otpPhone}
-        dataType={otpDataType}
-        farmName={otpFarmName}
-        expectedOtp={otpCode}
-        expiresAt={otpExpiresAt}
-        onConfirmed={handleOtpConfirmed}
-        onCancel={handleOtpCancel}
-      />
       <div className="min-h-screen bg-gray-50">
         <div className="bg-blue-600 text-white py-6 px-4">
           <div className="max-w-3xl mx-auto">

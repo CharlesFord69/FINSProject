@@ -12,6 +12,7 @@ import { FishManagement } from './pages/FishManagement';
 import { PondsCagesManagement } from './pages/PondsCagesManagement';
 import { DataEntry } from './pages/DataEntry';
 import { Alerts } from './pages/Alerts';
+import { Validation } from './pages/Validation';
 import { Reports } from './pages/Reports';
 import { Login } from './pages/Login';
 import { UserManagement } from './pages/UserManagement';
@@ -69,6 +70,10 @@ export const router = createBrowserRouter([
       {
         path: 'data-entry',
         Component: DataEntry,
+      },
+      {
+        path: 'validation',
+        Component: Validation,
       },
       {
         path: 'alerts',

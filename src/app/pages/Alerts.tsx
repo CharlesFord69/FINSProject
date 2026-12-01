@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -59,17 +59,27 @@ export function Alerts() {
     const combinedAlerts = [...allAlerts, ...calamityAlerts];
 
     // Filter alerts based on user role
-    if (currentUser?.role === 'user') {
+    if (currentUser && currentUser.role !== 'admin') {
       const assignedMunicipalityIds = getAssignedMunicipalityIds(currentUser, allFarms);
       const visibleFarmIds = allFarms
         .filter(farm => assignedMunicipalityIds.includes(farm.municipalityId))
         .map(farm => farm.id);
       const userCages = allCages.filter(cage => visibleFarmIds.includes(cage.farmId));
       const userCageIds = new Set(userCages.map(c => c.id));
-      setAlerts(combinedAlerts.filter(alert => userCageIds.has(alert.cageId)));
+      setAlerts(
+        combinedAlerts.filter(
+          (alert) =>
+            userCageIds.has(alert.cageId) &&
+            alert.parameter !== 'culture_unit_validation'
+        )
+      );
     } else {
       // Admins see all alerts
-      setAlerts(combinedAlerts);
+      setAlerts(
+        combinedAlerts.filter(
+          (alert) => alert.parameter !== 'culture_unit_validation'
+        )
+      );
     }
   };
 
@@ -89,14 +99,19 @@ export function Alerts() {
   });
 
   const handleResolve = (alertId: string) => {
-    // Only LGU users can resolve alerts
-    if (currentUser?.role !== 'user') {
-      toast.error('Only LGU staff can resolve alerts');
+    // Encoders resolve operational alerts; Validators handle review requests.
+    if (currentUser?.role !== 'encoder') {
+      toast.error('Only Encoders can resolve operational alerts');
       return;
     }
     // Don't allow resolving calamity alerts (they're virtual)
     if (alertId.startsWith('calamity-')) {
       toast.error('Calamity alerts can only be resolved by updating the farm calamity status');
+      return;
+    }
+    const alert = alerts.find((item) => item.id === alertId);
+    if (alert?.parameter === 'culture_unit_validation') {
+      toast.error('Validation requests must be reviewed by a Validator');
       return;
     }
     updateAlert(alertId, {
@@ -139,6 +154,10 @@ export function Alerts() {
   const stats = {
     total: alerts.length,
   };
+
+  if (currentUser?.role !== 'admin') {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -230,7 +249,7 @@ export function Alerts() {
                           <TooltipTrigger className="flex items-center gap-1 cursor-help">
                             Actions <Info className="h-3 w-3 text-muted-foreground" />
                           </TooltipTrigger>
-                          <TooltipContent>LGU staff can resolve alerts after taking corrective action</TooltipContent>
+                          <TooltipContent>Encoders can resolve operational alerts after taking corrective action</TooltipContent>
                         </Tooltip>
                       </th>
                     </tr>
@@ -315,7 +334,10 @@ export function Alerts() {
                           </td>
                           <td className="py-3 px-4">
                             <div className="flex gap-2">
-                              {alert.status === 'active' && !alert.id.startsWith('calamity-') && currentUser?.role === 'user' && (
+                              {alert.status === 'active' &&
+                                alert.parameter !== 'culture_unit_validation' &&
+                                !alert.id.startsWith('calamity-') &&
+                                currentUser?.role === 'encoder' && (
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <Button

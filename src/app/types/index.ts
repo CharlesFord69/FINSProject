@@ -14,7 +14,7 @@ export interface User {
   id: string;
   username: string;
   password: string; // In production, this would be hashed
-  role: 'admin' | 'user';
+  role: 'admin' | 'encoder' | 'validator';
   assignedFarmIds: string[]; // For users, which farms they can access
   twoFactorSecret?: string;
   twoFactorEnabled: boolean;

@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Home, Database, Fish, AlertTriangle, Menu, LogOut, User, Users } from 'lucide-react';
+import { Home, Database, Fish, AlertTriangle, CheckCircle, Menu, LogOut, User, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { getCurrentUser, logout } from '../lib/storage';
@@ -39,19 +39,22 @@ export function Navigation() {
   };
 
   const allNavItems = [
-    { path: '/', label: 'Dashboard', icon: Home, roles: ['admin', 'user'], tooltip: 'Overview of all culture units, harvest stats, and owner summary' },
+    { path: '/', label: 'Dashboard', icon: Home, roles: ['admin', 'encoder', 'validator'], tooltip: 'Overview of all culture units, harvest stats, and owner summary' },
     {
       path: currentUser?.role === 'admin' ? '/farms' : '/my-farms',
       label: 'Farms',
       icon: Database,
-      roles: ['admin', 'user'],
+      roles: ['admin', 'encoder', 'validator'],
       tooltip: currentUser?.role === 'admin'
         ? 'Browse and manage all registered aquaculture farms by province and municipality'
+        : currentUser?.role === 'validator'
+        ? 'View farms and culture units assigned for validation'
         : 'View and manage your assigned farms and culture units',
     },
-    { path: '/fish-management', label: 'Fish Management', icon: Fish, roles: ['admin'], tooltip: 'Manage fish species records, mortality rates, and growth data' },
-    { path: '/user-management', label: 'User Management', icon: Users, roles: ['admin'], tooltip: 'Create and manage LGU staff accounts and farm access' },
-    { path: '/alerts', label: 'Alerts', icon: AlertTriangle, roles: ['admin', 'user'], tooltip: 'Monitor active water quality, fish health, and calamity alerts' },
+    { path: '/fish-management', label: 'Fish Management', icon: Fish, roles: ['encoder'], tooltip: 'Manage fish species records, mortality rates, growth data, and price levels' },
+    { path: '/user-management', label: 'User Management', icon: Users, roles: ['admin', 'validator'], tooltip: currentUser?.role === 'admin' ? 'Create and manage Validator accounts' : 'Create and manage Encoder accounts for your municipality' },
+    { path: '/validation', label: 'Validation', icon: CheckCircle, roles: ['validator'], tooltip: 'Review pending culture-unit data submissions' },
+    { path: '/alerts', label: 'Alerts', icon: AlertTriangle, roles: ['admin'], tooltip: 'Monitor active water quality, fish health, and calamity alerts' },
   ];
 
   const navItems = allNavItems.filter((item) =>

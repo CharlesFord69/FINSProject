@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Navigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -20,12 +21,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
-import { loadFishSpecies, addFishSpecies, updateFishSpecies, deleteFishSpecies } from '../lib/storage';
+import { loadFishSpecies, addFishSpecies, updateFishSpecies, deleteFishSpecies, getCurrentUser } from '../lib/storage';
 import { FishSpecies } from '../types';
 import { Fish, Plus, Edit, Trash2, Droplets } from 'lucide-react';
 import { toast } from 'sonner';
 
 export function FishManagement() {
+  const currentUser = getCurrentUser();
   const [species, setSpecies] = useState<FishSpecies[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSpecies, setEditingSpecies] = useState<FishSpecies | null>(null);
@@ -152,6 +154,10 @@ export function FishManagement() {
         return 'bg-gray-500';
     }
   };
+
+  if (currentUser?.role !== 'encoder') {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <div className="bg-gray-50">

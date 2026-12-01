@@ -58,7 +58,7 @@ export function PinConfirmDialog({
                 <AlertTriangle className="h-4 w-4" /> No PIN Configured
               </p>
               <p>
-                This farm does not have a PIN set. An LGU officer must go to{" "}
+                This farm does not have a PIN set. An Encoder must go to{" "}
                 <strong>My Farms → Edit</strong> and set a Farm PIN before data can be entered.
               </p>
             </div>

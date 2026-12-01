@@ -20,7 +20,7 @@ export function HarvestHistory() {
     setFarms(farmsData);
 
     // Filter history based on user role
-    if (currentUser?.role === 'user') {
+    if (currentUser && currentUser.role !== 'admin') {
       const assignedMunicipalityIds = getAssignedMunicipalityIds(currentUser, farmsData);
       const visibleFarmIds = farmsData
         .filter((farm) => assignedMunicipalityIds.includes(farm.municipalityId))

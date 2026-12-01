@@ -34,7 +34,6 @@ import {
 import { Cage, Alert, RestockHistory } from '../types';
 import { ArrowLeft, AlertTriangle, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { PinConfirmDialog } from '../components/PinConfirmDialog';
 
 export function CageDetail() {
   const { id } = useParams<{ id: string }>();
@@ -42,10 +41,6 @@ export function CageDetail() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [restockHistory, setRestockHistory] = useState<RestockHistory[]>([]);
   const [isRestockDialogOpen, setIsRestockDialogOpen] = useState(false);
-  const [pinOpen, setPinOpen] = useState(false);
-  const [pinHasPin, setPinHasPin] = useState(false);
-  const [pinVerifyFn, setPinVerifyFn] = useState<((pin: string) => boolean) | null>(null);
-  const [afterPinFn, setAfterPinFn] = useState<(() => void) | null>(null);
   const [restockForm, setRestockForm] = useState({
     reason: 'harvest' as 'harvest' | 'calamity' | 'mortality' | 'other',
     reasonDetails: '',
@@ -70,15 +65,6 @@ export function CageDetail() {
     }
   }, [id]);
 
-  const withPinCheck = (saveFn: () => void) => {
-    const farm = cage ? getFarmById(cage.farmId) : null;
-    const hasPin = !!(farm?.pin);
-    setPinHasPin(hasPin);
-    setPinVerifyFn(() => (entered: string) => hasPin && entered === farm?.pin);
-    setAfterPinFn(hasPin ? () => saveFn : null);
-    setPinOpen(true);
-  };
-
   const handleRestockSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const currentUser = getCurrentUser();
@@ -88,33 +74,31 @@ export function CageDetail() {
       return;
     }
 
-    withPinCheck(() => {
-      const newPop = parseInt(restockForm.newPopulation);
+    const newPop = parseInt(restockForm.newPopulation);
 
-      addRestockHistory({
-        cageId: cage.id,
-        timestamp: new Date().toISOString(),
-        reason: restockForm.reason,
-        reasonDetails: restockForm.reasonDetails,
-        previousPopulation: cage.currentPopulation,
-        newPopulation: newPop,
-        newStockingDate: restockForm.newStockingDate,
-        newHarvestDate: restockForm.newHarvestDate || undefined,
-        recordedBy: currentUser?.username || 'Unknown',
-      });
-
-      updateCage(cage.id, {
-        currentPopulation: newPop,
-        stockingDate: restockForm.newStockingDate,
-        harvestDate: restockForm.newHarvestDate || undefined,
-      });
-
-      const updatedCage = getCageById(cage.id);
-      if (updatedCage) setCage(updatedCage);
-      setRestockHistory(getRestockHistoryByCage(cage.id));
-      toast.success('Culture unit restocked successfully');
-      setIsRestockDialogOpen(false);
+    addRestockHistory({
+      cageId: cage.id,
+      timestamp: new Date().toISOString(),
+      reason: restockForm.reason,
+      reasonDetails: restockForm.reasonDetails,
+      previousPopulation: cage.currentPopulation ?? 0,
+      newPopulation: newPop,
+      newStockingDate: restockForm.newStockingDate,
+      newHarvestDate: restockForm.newHarvestDate || undefined,
+      recordedBy: currentUser?.username || 'Unknown',
     });
+
+    updateCage(cage.id, {
+      currentPopulation: newPop,
+      stockingDate: restockForm.newStockingDate,
+      harvestDate: restockForm.newHarvestDate || undefined,
+    });
+
+    const updatedCage = getCageById(cage.id);
+    if (updatedCage) setCage(updatedCage);
+    setRestockHistory(getRestockHistoryByCage(cage.id));
+    toast.success('Culture unit restocked successfully');
+    setIsRestockDialogOpen(false);
   };
 
   if (!cage) {
@@ -134,22 +118,6 @@ export function CageDetail() {
 
   return (
     <>
-    <PinConfirmDialog
-      open={pinOpen}
-      farmName={cage ? (getFarmById(cage.farmId)?.name ?? 'this farm') : 'this farm'}
-      hasPinConfigured={pinHasPin}
-      verify={pinVerifyFn ?? (() => false)}
-      onConfirmed={() => {
-        setPinOpen(false);
-        if (afterPinFn) afterPinFn();
-        setAfterPinFn(null);
-      }}
-      onCancel={() => {
-        setPinOpen(false);
-        setAfterPinFn(null);
-        toast.info('Data entry cancelled.');
-      }}
-    />
     <div className="min-h-screen bg-gray-50">
       <div className="bg-blue-600 text-white py-6 px-4">
         <div className="max-w-7xl mx-auto">
@@ -163,7 +131,7 @@ export function CageDetail() {
               <p className="text-blue-100">{cage.status === 'inactive' ? 'N/A' : (cage.species || 'Not assigned')}</p>
             </div>
             <div className="flex gap-2 items-center">
-              {getCurrentUser()?.role === 'user' && (
+              {getCurrentUser()?.role === 'encoder' && (
                 <Button
                   onClick={() => setIsRestockDialogOpen(true)}
                   size="lg"

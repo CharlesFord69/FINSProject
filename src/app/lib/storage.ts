@@ -574,10 +574,17 @@ export const updateUser = (id: string, updates: Partial<User>): User | null => {
   const index = users.findIndex((u) => u.id === id);
   if (index === -1) return null;
 
-  users[index] = { ...users[index], ...updates };
+  const currentUser = getCurrentUser();
+  const allowedUpdates =
+    'password' in updates && currentUser?.role !== 'admin'
+      ? Object.fromEntries(
+          Object.entries(updates).filter(([key]) => key !== 'password'),
+        ) as Partial<User>
+      : updates;
+
+  users[index] = { ...users[index], ...allowedUpdates };
   saveUsers(users);
 
-  const currentUser = getCurrentUser();
   if (currentUser?.id === id) {
     setCurrentUser(users[index]);
   }

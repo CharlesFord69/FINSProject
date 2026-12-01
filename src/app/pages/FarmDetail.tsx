@@ -22,11 +22,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
-import { getFarmById, getCagesByFarm, getMunicipalityById, addCage, updateCage, deleteCage, loadFishSpecies, updateFarm, getCurrentUser, addHarvestRecord, loadCages, saveCages, canManageFarm } from '../lib/storage';
+import { getFarmById, getCagesByFarm, getMunicipalityById, addCage, updateCage, deleteCage, loadFishSpecies, updateFarm, getCurrentUser, addHarvestRecord, loadCages, saveCages, canManageFarm, addAlert, loadAlerts, loadUsers, getAssignedMunicipalityIds } from '../lib/storage';
 import { Farm, Cage } from '../types';
 import { ArrowLeft, Waves, Map, Plus, Edit, Trash2, AlertCircle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { PinConfirmDialog } from '../components/PinConfirmDialog';
 
 export function FarmDetail() {
   const { farmId } = useParams<{ farmId: string }>();
@@ -41,10 +40,6 @@ export function FarmDetail() {
   const [editingCage, setEditingCage] = useState<Cage | null>(null);
   const [harvestingCage, setHarvestingCage] = useState<Cage | null>(null);
   const [inputCage, setInputCage] = useState<Cage | null>(null);
-  const [pinOpen, setPinOpen] = useState(false);
-  const [pinHasPin, setPinHasPin] = useState(false);
-  const [pinVerifyFn, setPinVerifyFn] = useState<((pin: string) => boolean) | null>(null);
-  const [afterPinFn, setAfterPinFn] = useState<(() => void) | null>(null);
   const [fishSpeciesList, setFishSpeciesList] = useState<string[]>([]);
   const [calamityForm, setCalamityForm] = useState({
     isAffected: false,
@@ -302,16 +297,13 @@ export function FarmDetail() {
     });
   };
 
-  const withPinCheck = (saveFn: () => void) => {
-    const hasPin = !!(farm?.pin);
-    setPinHasPin(hasPin);
-    setPinVerifyFn(() => (entered: string) => hasPin && entered === farm!.pin);
-    setAfterPinFn(hasPin ? () => saveFn : null);
-    setPinOpen(true);
-  };
-
   const handleInputSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (currentUser?.role !== 'encoder') {
+      toast.error('Only Encoders can submit culture-unit data');
+      return;
+    }
 
     if (!inputCage || !inputFormData.species) {
       toast.error('Please select a species');
@@ -325,22 +317,56 @@ export function FarmDetail() {
       return;
     }
 
-    withPinCheck(() => {
-      const cageData: Partial<Cage> = {
-        waterType: inputFormData.waterType,
-        species: inputFormData.species,
-        currentPopulation: population,
-        stockingDate: inputFormData.stockingDate || undefined,
-        harvestDate: inputFormData.harvestDate || undefined,
-        status: 'active',
-      };
+    const hasPendingValidation = loadAlerts().some(
+      (alert) =>
+        alert.cageId === inputCage.id &&
+        alert.parameter === 'culture_unit_validation' &&
+        alert.status === 'active'
+    );
+    if (hasPendingValidation) {
+      toast.error('This culture unit already has data awaiting validation');
+      return;
+    }
 
-      updateCage(inputCage.id, cageData);
-      toast.success(`Input data saved for ${inputCage.name}`);
-      loadCagesData();
-      setIsInputDialogOpen(false);
-      setInputCage(null);
+    const hasAssignedValidator = farm && loadUsers().some(
+      (user) =>
+        user.role === 'validator' &&
+        getAssignedMunicipalityIds(user).includes(farm.municipalityId)
+    );
+    if (!hasAssignedValidator) {
+      toast.error('No Validator is assigned to this municipality');
+      return;
+    }
+
+    const cageData: Partial<Cage> = {
+      waterType: inputFormData.waterType,
+      species: inputFormData.species,
+      currentPopulation: population,
+      stockingDate: inputFormData.stockingDate || undefined,
+      harvestDate: inputFormData.harvestDate || undefined,
+      status: 'active',
+    };
+
+    addAlert({
+      cageId: inputCage.id,
+      cageName: inputCage.name,
+      type: 'system',
+      severity: 'medium',
+      title: 'Culture Unit Data Validation',
+      message: 'You submitted culture-unit data for validator review.',
+      parameter: 'culture_unit_validation',
+      value: JSON.stringify({
+        ...cageData,
+        farmId: farm?.id,
+        farmName: farm?.name,
+        submittedBy: currentUser.username,
+      }),
+      timestamp: new Date().toISOString(),
+      status: 'active',
     });
+    toast.success(`Data for ${inputCage.name} was sent to the Validator`);
+    setIsInputDialogOpen(false);
+    setInputCage(null);
   };
 
   const handleInputWaterTypeChange = (waterType: 'brackish' | 'freshwater') => {
@@ -434,7 +460,7 @@ export function FarmDetail() {
     if (!farm) return;
 
     // Validate photo requirement for LGU staff reporting calamity
-    if (currentUser?.role === 'user' && calamityForm.isAffected && calamityForm.photos.length === 0) {
+    if (currentUser?.role === 'encoder' && calamityForm.isAffected && calamityForm.photos.length === 0) {
       toast.error('Please upload at least one photo to confirm the calamity');
       return;
     }
@@ -481,22 +507,6 @@ export function FarmDetail() {
 
   return (
     <>
-    <PinConfirmDialog
-      open={pinOpen}
-      farmName={farm?.name ?? 'this farm'}
-      hasPinConfigured={pinHasPin}
-      verify={pinVerifyFn ?? (() => false)}
-      onConfirmed={() => {
-        setPinOpen(false);
-        if (afterPinFn) afterPinFn();
-        setAfterPinFn(null);
-      }}
-      onCancel={() => {
-        setPinOpen(false);
-        setAfterPinFn(null);
-        toast.info('Data entry cancelled.');
-      }}
-    />
     <div className="bg-gray-50">
       <div className="bg-blue-600 text-white py-8 px-4">
         <div className="max-w-7xl mx-auto">
@@ -535,7 +545,7 @@ export function FarmDetail() {
               </div>
               <p className="text-blue-100">{farm.location}</p>
             </div>
-            {currentUser?.role === 'user' && (
+            {currentUser?.role === 'encoder' && (
               <div className="flex gap-2">
                 <Button
                   onClick={handleOpenCalamityDialog}
@@ -742,7 +752,7 @@ export function FarmDetail() {
                             )}
                             {cage.name}
                           </CardTitle>
-                          {currentUser?.role === 'user' && (
+                          {currentUser?.role === 'encoder' && (
                             <div className="flex gap-1">
                               <Button
                                 size="sm"
@@ -818,7 +828,7 @@ export function FarmDetail() {
                     </div>
                   </Link>
 
-                  {currentUser?.role === 'user' && (
+                  {currentUser?.role === 'encoder' && (
                     <CardContent className="pt-0 pb-4 space-y-2">
                       <Button
                         className="w-full"

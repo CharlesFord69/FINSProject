@@ -28,9 +28,9 @@ const ISABELA_FARM_IDS = [
 async function buildSeedUsers(): Promise<User[]> {
   const accounts = [
     { id: "admin-1",        username: "admin",       password: "admin123",    role: "admin" as const, farms: [] },
-    { id: "lgu-cagayan-1",  username: "lgu_cagayan", password: "Cagayan@2024",role: "user" as const,  farms: CAGAYAN_FARM_IDS },
-    { id: "lgu-isabela-1",  username: "lgu_isabela", password: "Isabela@2024",role: "user" as const,  farms: ISABELA_FARM_IDS },
-    { id: "fins-user-1",    username: "fins_user",   password: "Fins@2024",   role: "user" as const,  farms: [] },
+    { id: "lgu-cagayan-1",  username: "lgu_cagayan", password: "Cagayan@2024",role: "encoder" as const,  farms: CAGAYAN_FARM_IDS },
+    { id: "lgu-isabela-1",  username: "lgu_isabela", password: "Isabela@2024",role: "encoder" as const,  farms: ISABELA_FARM_IDS },
+    { id: "fins-user-1",    username: "fins_user",   password: "Fins@2024",   role: "validator" as const,  farms: [] },
   ];
 
   return Promise.all(
@@ -374,7 +374,8 @@ const appHarvestToDb = (h: HarvestHistory) => ({
 // ---------------------------------------------------------------------------
 
 const dbUserToApp = (r: any): User => ({
-  id: r.id, username: r.username, password: r.password, role: r.role,
+  id: r.id, username: r.username, password: r.password,
+  role: r.role === "user" ? "encoder" : r.role,
   assignedFarmIds: r.assigned_farm_ids ?? [],
   twoFactorSecret: r.two_factor_secret ?? undefined,
   twoFactorEnabled: r.two_factor_enabled,

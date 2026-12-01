@@ -56,8 +56,6 @@ import {
   Lock,
 } from "lucide-react"
 import { toast } from "sonner"
-import { OtpConfirmDialog } from "../components/OtpConfirmDialog"
-import { generateOTP, sendOwnerConfirmationSMS } from "../lib/sms"
 
 const emptyForm = {
   name: "",
@@ -67,7 +65,6 @@ const emptyForm = {
   manager: "",
   ownerId: "",
   ownerPhone: "",
-  pin: "",
   municipalityId: "",
 }
 
@@ -92,17 +89,9 @@ export function MyFarms() {
   const [formData, setFormData] = useState({ ...emptyForm })
   const [formStep, setFormStep] = useState<1 | 2>(1)
 
-  const [otpOpen, setOtpOpen] = useState(false)
-  const [otpCode, setOtpCode] = useState("")
-  const [otpExpiresAt, setOtpExpiresAt] = useState(0)
-  const [otpDataType, setOtpDataType] = useState("PIN Change")
-  const [pendingOtpSave, setPendingOtpSave] = useState<(() => void) | null>(
-    null,
-  )
-
   const loadData = () => {
     const currentUser = getCurrentUser()
-    if (currentUser && currentUser.role === "user") {
+    if (currentUser && currentUser.role !== "admin") {
       const allFarms = loadFarms()
       const assignedMunicipalityIds = getAssignedMunicipalityIds(
         currentUser,
@@ -130,6 +119,10 @@ export function MyFarms() {
 
   const openAdd = () => {
     const currentUser = getCurrentUser()
+    if (currentUser?.role !== "encoder") {
+      toast.error("Only Encoders can add farms")
+      return
+    }
     const assignedMunicipalityIds = currentUser
       ? getAssignedMunicipalityIds(currentUser)
       : []
@@ -165,7 +158,6 @@ export function MyFarms() {
       manager: farm.manager,
       ownerId: farm.ownerId || "",
       ownerPhone: farm.ownerPhone || "",
-      pin: farm.pin || "",
       municipalityId: farm.municipalityId,
     })
     setIsFormOpen(true)
@@ -195,7 +187,6 @@ export function MyFarms() {
         manager,
         ownerId: formData.ownerId || undefined,
         ownerPhone: formData.ownerPhone || undefined,
-        pin: formData.pin || undefined,
         municipalityId,
       })
       toast.success(`${name} updated successfully`)
@@ -212,7 +203,7 @@ export function MyFarms() {
     municipalityId: string,
   ) => {
     const currentUser = getCurrentUser()
-    if (!currentUser || currentUser.role !== "user") {
+    if (!currentUser || currentUser.role !== "encoder") {
       toast.error("Your session is no longer valid. Please sign in again.")
       return
     }
@@ -225,8 +216,7 @@ export function MyFarms() {
       established: new Date().toISOString(),
       manager,
       ownerId: formData.ownerId || undefined,
-      ownerPhone: formData.ownerPhone,
-      pin: formData.pin || undefined,
+      ownerPhone: formData.ownerPhone || undefined,
     })
 
     updateUser(currentUser.id, {
@@ -239,7 +229,7 @@ export function MyFarms() {
     navigate(`/farms/farm/${newFarmId}`)
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const { name, location, width, length, manager, municipalityId } = formData
     const currentUser = getCurrentUser()
@@ -261,7 +251,7 @@ export function MyFarms() {
 
     if (
       !currentUser ||
-      currentUser.role !== "user" ||
+      currentUser.role !== "encoder" ||
       !assignedMunicipalityIds.includes(municipalityId)
     ) {
       toast.error("You can only manage farms in your assigned municipality")
@@ -276,82 +266,9 @@ export function MyFarms() {
     }
 
     if (editingFarm) {
-      const pinChanged = formData.pin !== (editingFarm.pin ?? "")
-      const ownerPhone = formData.ownerPhone || editingFarm.ownerPhone
-
-      if (pinChanged && ownerPhone) {
-        const otp = generateOTP()
-        const toastId = toast.loading(
-          "Sending confirmation SMS to the farm owner…",
-        )
-        const result = await sendOwnerConfirmationSMS(
-          ownerPhone,
-          otp,
-          "PIN Change",
-          name,
-        )
-        toast.dismiss(toastId)
-        if (!result.success) {
-          toast.error(
-            `SMS could not be sent: ${result.error ?? "unknown error"}. The PIN was not changed.`,
-          )
-          return
-        }
-        setOtpCode(otp)
-        setOtpExpiresAt(Date.now() + 10 * 60 * 1000)
-        setOtpDataType("PIN Change")
-        setPendingOtpSave(
-          () => () =>
-            doSaveFarm(name, location, areaSqm, manager, municipalityId),
-        )
-        setOtpOpen(true)
-        toast.success(
-          result.status === "sent"
-            ? "SMS sent to the farm owner. Ask them for the confirmation code."
-            : "SMS accepted by UniSMS and queued for delivery. Keep this window open while the owner waits for the code.",
-        )
-        return
-      }
-
       doSaveFarm(name, location, areaSqm, manager, municipalityId)
     } else {
-      if (!formData.ownerPhone) {
-        toast.error("Owner's phone number is required for OTP confirmation")
-        return
-      }
-
-      const otp = generateOTP()
-      const toastId = toast.loading(
-        "Sending registration OTP to the farm owner…",
-      )
-      const result = await sendOwnerConfirmationSMS(
-        formData.ownerPhone,
-        otp,
-        "Farm Registration",
-        name,
-      )
-      toast.dismiss(toastId)
-
-      if (!result.success) {
-        toast.error(
-          `SMS could not be sent: ${result.error ?? "unknown error"}. The farm was not added.`,
-        )
-        return
-      }
-
-      setOtpCode(otp)
-      setOtpExpiresAt(Date.now() + 10 * 60 * 1000)
-      setOtpDataType("Farm Registration")
-      setPendingOtpSave(
-        () => () =>
-          doAddFarm(name, location, areaSqm, manager, municipalityId),
-      )
-      setOtpOpen(true)
-      toast.success(
-        result.status === "sent"
-          ? "Registration OTP sent to the farm owner."
-          : "Registration OTP accepted by UniSMS and queued for delivery.",
-      )
+      doAddFarm(name, location, areaSqm, manager, municipalityId)
     }
   }
 
@@ -396,14 +313,16 @@ export function MyFarms() {
             <h1 className="text-4xl mb-2">My Farms</h1>
             <p className="text-blue-100">Farms assigned to you</p>
           </div>
-          <Button
-            onClick={openAdd}
-            size="lg"
-            className="bg-white text-blue-600 hover:bg-blue-50"
-          >
-            <Plus className="h-5 w-5 mr-2" />
-            Add Farm
-          </Button>
+          {getCurrentUser()?.role === "encoder" && (
+            <Button
+              onClick={openAdd}
+              size="lg"
+              className="bg-white text-blue-600 hover:bg-blue-50"
+            >
+              <Plus className="h-5 w-5 mr-2" />
+              Add Farm
+            </Button>
+          )}
         </div>
       </div>
 
@@ -489,6 +408,7 @@ export function MyFarms() {
                   </Link>
 
                   {/* Edit / Delete actions */}
+                  {getCurrentUser()?.role === "encoder" && (
                   <div className="absolute top-3 right-3 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
                     <Button
                       size="icon"
@@ -513,6 +433,7 @@ export function MyFarms() {
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
+                  )}
                 </div>
               )
             })}
@@ -741,11 +662,8 @@ export function MyFarms() {
                   <div>
                     <Label htmlFor="ownerPhone">
                       Owner's Phone Number{" "}
-                      {!editingFarm && <span className="text-red-500">*</span>}{" "}
                       <span className="text-xs text-muted-foreground">
-                        {editingFarm
-                          ? "(locked for security)"
-                          : "(OTP verification required)"}
+                        {editingFarm ? "(locked for security)" : "(optional)"}
                       </span>
                     </Label>
                     <div className="relative">
@@ -770,7 +688,6 @@ export function MyFarms() {
                             : undefined
                         }
                         placeholder="e.g., 09171234567"
-                        required={!editingFarm}
                       />
                       {editingFarm && (
                         <Lock
@@ -781,23 +698,6 @@ export function MyFarms() {
                     </div>
                   </div>
 
-                  <div>
-                    <Label htmlFor="pin">
-                      Farm PIN{" "}
-                      <span className="text-xs text-muted-foreground">
-                        (For Data Confirmation)
-                      </span>
-                    </Label>
-                    <Input
-                      id="pin"
-                      type="password"
-                      value={formData.pin}
-                      onChange={(e) =>
-                        setFormData({ ...formData, pin: e.target.value })
-                      }
-                      placeholder="Enter PIN"
-                    />
-                  </div>
                 </>
               )}
             </div>
@@ -836,30 +736,6 @@ export function MyFarms() {
           </form>
         </DialogContent>
       </Dialog>
-
-      {/* PIN Change OTP Confirmation */}
-      <OtpConfirmDialog
-        open={otpOpen}
-        phone={formData.ownerPhone || editingFarm?.ownerPhone || ""}
-        dataType={otpDataType}
-        farmName={formData.name}
-        expectedOtp={otpCode}
-        expiresAt={otpExpiresAt}
-        onConfirmed={() => {
-          setOtpOpen(false)
-          if (pendingOtpSave) pendingOtpSave()
-          setPendingOtpSave(null)
-        }}
-        onCancel={() => {
-          setOtpOpen(false)
-          setPendingOtpSave(null)
-          toast.info(
-            otpDataType === "Farm Registration"
-              ? "Farm registration cancelled."
-              : "PIN change cancelled.",
-          )
-        }}
-      />
 
       {/* Delete Confirmation */}
       <AlertDialog

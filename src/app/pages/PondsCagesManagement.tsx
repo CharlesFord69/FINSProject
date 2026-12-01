@@ -74,7 +74,7 @@ export function PondsCagesManagement() {
 
     // Filter cages based on user role
     let cagesData = allCages;
-    if (currentUser?.role === 'user') {
+    if (currentUser && currentUser.role !== 'admin') {
       const assignedMunicipalityIds = getAssignedMunicipalityIds(currentUser, farmsData);
       const visibleFarmIds = farmsData
         .filter(farm => assignedMunicipalityIds.includes(farm.municipalityId))

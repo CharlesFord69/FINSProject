@@ -62,7 +62,7 @@ export function Dashboard() {
     // Filter cages based on user role
     let cagesData = allCages;
     let visibleFarmIds: string[] = [];
-    if (currentUser?.role === 'user') {
+    if (currentUser && currentUser.role !== 'admin') {
       const assignedMunicipalityIds = getAssignedMunicipalityIds(currentUser, farmsData);
       visibleFarmIds = farmsData
         .filter(farm => assignedMunicipalityIds.includes(farm.municipalityId))

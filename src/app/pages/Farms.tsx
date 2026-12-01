@@ -36,7 +36,7 @@ export function Farms() {
       let allFarms = getFarmsByMunicipality(municipalityId);
 
       // Filter farms based on user role
-      if (currentUser?.role === 'user') {
+      if (currentUser && currentUser.role !== 'admin') {
         const assignedMunicipalityIds = getAssignedMunicipalityIds(currentUser);
         if (!assignedMunicipalityIds.includes(municipalityId)) {
           allFarms = [];

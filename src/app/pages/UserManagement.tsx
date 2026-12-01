@@ -1,18 +1,12 @@
 import * as React from 'react';
 import { useState, useEffect } from 'react';
+import { Navigate } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Combobox, type ComboboxOption } from '../components/ui/combobox';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../components/ui/select';
 import {
   Dialog,
   DialogContent,
@@ -21,13 +15,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
-import { loadUsers, addUser, updateUser, deleteUser, loadFarms, loadMunicipalities, loadProvinces, getAssignedMunicipalityIds, getMunicipalityAssignmentToken } from '../lib/storage';
+import { loadUsers, addUser, updateUser, deleteUser, loadFarms, loadMunicipalities, loadProvinces, getAssignedMunicipalityIds, getMunicipalityAssignmentToken, getCurrentUser } from '../lib/storage';
 import { User, Farm, Municipality, Province } from '../types';
 import { UserPlus, Edit, Trash2, Users, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { hashPassword } from '../lib/crypto';
 
 export function UserManagement() {
+  const currentUser = getCurrentUser();
+  const managedRole = currentUser?.role === 'admin' ? 'validator' : 'encoder';
   const [users, setUsers] = useState<User[]>([]);
   const [farms, setFarms] = useState<Farm[]>([]);
   const [municipalities, setMunicipalities] = useState<Municipality[]>([]);
@@ -43,7 +39,7 @@ export function UserManagement() {
     username: '',
     password: '',
     confirmPassword: '',
-    role: 'user' as 'admin' | 'user',
+    role: managedRole as 'encoder' | 'validator',
     twoFactorEnabled: false,
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -65,7 +61,7 @@ export function UserManagement() {
       username: '',
       password: '',
       confirmPassword: '',
-      role: 'user',
+      role: managedRole,
       twoFactorEnabled: false,
     });
     setSelectedFarmIds([]);
@@ -78,6 +74,12 @@ export function UserManagement() {
 
   const handleOpenDialog = (user?: User) => {
     if (user) {
+      const adminResettingEncoder =
+        currentUser?.role === 'admin' && user.role === 'encoder';
+      if (user.role !== managedRole && !adminResettingEncoder) {
+        toast.error(`You can only manage ${managedRole} accounts`);
+        return;
+      }
       setEditingUser(user);
       setFormData({
         username: user.username,
@@ -101,6 +103,20 @@ export function UserManagement() {
       }
     } else {
       resetForm();
+      if (currentUser?.role === 'validator') {
+        const municipalityId = getAssignedMunicipalityIds(currentUser, farms)[0] || '';
+        const municipality = municipalities.find((item) => item.id === municipalityId);
+        const farmIds = farms
+          .filter((farm) => farm.municipalityId === municipalityId)
+          .map((farm) => farm.id);
+        setSelectedMunicipality(municipalityId);
+        setSelectedProvince(municipality?.provinceId || '');
+        setSelectedFarmIds(
+          municipalityId
+            ? [getMunicipalityAssignmentToken(municipalityId), ...farmIds]
+            : []
+        );
+      }
     }
     setIsDialogOpen(true);
   };
@@ -110,8 +126,42 @@ export function UserManagement() {
     setTimeout(resetForm, 200);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const targetRole = managedRole;
+    const adminResettingEncoder =
+      currentUser?.role === 'admin' && editingUser?.role === 'encoder';
+
+    if (!currentUser || !['admin', 'validator'].includes(currentUser.role)) {
+      toast.error('You do not have permission to manage users');
+      return;
+    }
+
+    if (
+      editingUser &&
+      editingUser.role !== targetRole &&
+      !adminResettingEncoder
+    ) {
+      toast.error(`You can only manage ${targetRole} accounts`);
+      return;
+    }
+
+    if (adminResettingEncoder) {
+      if (!formData.password) {
+        toast.error('Enter a new password for the Encoder');
+        return;
+      }
+      if (formData.password !== formData.confirmPassword) {
+        toast.error('Passwords do not match');
+        return;
+      }
+      const hashed = await hashPassword(formData.password);
+      updateUser(editingUser!.id, { password: hashed });
+      toast.success(`Password updated for ${editingUser!.username}`);
+      loadData();
+      handleCloseDialog();
+      return;
+    }
 
     if (!formData.username) {
       toast.error('Full Name is required');
@@ -148,24 +198,9 @@ export function UserManagement() {
       return;
     }
 
-    if (formData.role === 'user' && !selectedMunicipality) {
-      toast.error('Please assign a municipality to the LGU user');
+    if (!selectedMunicipality) {
+      toast.error(`Please assign a municipality to the ${targetRole}`);
       return;
-    }
-
-    if (selectedMunicipality) {
-      const assignedToOtherUser = users.find((user) => {
-        if (user.role !== 'user') return false;
-        if (editingUser && user.id === editingUser.id) return false;
-        return getAssignedMunicipalityIds(user, farms).includes(selectedMunicipality);
-      });
-
-      if (assignedToOtherUser) {
-        toast.error(
-          `This municipality is already managed by ${assignedToOtherUser.username}`
-        );
-        return;
-      }
     }
 
     const municipalityAssignments = selectedMunicipality
@@ -178,28 +213,26 @@ export function UserManagement() {
     if (editingUser) {
       const updates: Partial<User> = {
         username: formData.username,
-        role: formData.role,
+        role: targetRole,
         twoFactorEnabled: formData.twoFactorEnabled,
         assignedFarmIds: municipalityAssignments,
       };
 
       if (formData.password) {
-        hashPassword(formData.password).then((hashed) => {
-          updateUser(editingUser.id, { ...updates, password: hashed });
-        });
+        const hashed = await hashPassword(formData.password);
+        updateUser(editingUser.id, { ...updates, password: hashed });
       } else {
         updateUser(editingUser.id, updates);
       }
       toast.success(`User ${formData.username} updated successfully`);
     } else {
-      hashPassword(formData.password).then((hashed) => {
-        addUser({
-          username: formData.username,
-          password: hashed,
-          role: 'user',
-          assignedFarmIds: municipalityAssignments,
-          twoFactorEnabled: formData.twoFactorEnabled,
-        });
+      const hashed = await hashPassword(formData.password);
+      addUser({
+        username: formData.username,
+        password: hashed,
+        role: targetRole,
+        assignedFarmIds: municipalityAssignments,
+        twoFactorEnabled: formData.twoFactorEnabled,
       });
       toast.success(`User ${formData.username} created successfully`);
     }
@@ -209,8 +242,8 @@ export function UserManagement() {
   };
 
   const handleDeleteClick = (user: User) => {
-    if (user.role === 'admin') {
-      toast.error('Admin accounts cannot be deleted');
+    if (user.role !== managedRole) {
+      toast.error(`You can only delete ${managedRole} accounts`);
       return;
     }
 
@@ -220,6 +253,12 @@ export function UserManagement() {
 
   const confirmDelete = () => {
     if (userToDelete) {
+      if (userToDelete.role !== managedRole) {
+        toast.error(`You can only delete ${managedRole} accounts`);
+        setIsDeleteDialogOpen(false);
+        setUserToDelete(null);
+        return;
+      }
       if (!deleteUser(userToDelete.id)) {
         toast.error('Admin accounts cannot be deleted');
         setIsDeleteDialogOpen(false);
@@ -251,22 +290,14 @@ export function UserManagement() {
     return filteredMunicipalities.map((municipality) => {
       const province = provinces.find((p) => p.id === municipality.provinceId);
       const farmCount = farms.filter((f) => f.municipalityId === municipality.id).length;
-      const assignedToOtherUser = users.find((user) => {
-        if (user.role !== 'user') return false;
-        if (editingUser && user.id === editingUser.id) return false;
-        return getAssignedMunicipalityIds(user, farms).includes(municipality.id);
-      });
 
       return {
         value: municipality.id,
-        label: assignedToOtherUser
-          ? `${municipality.name} (managed by ${assignedToOtherUser.username})`
-          : `${municipality.name} (${farmCount} farms)`,
+        label: `${municipality.name} (${farmCount} farms)`,
         group: province?.name,
-        disabled: !!assignedToOtherUser,
       };
     });
-  }, [municipalities, provinces, selectedProvince, farms, users, editingUser]);
+  }, [municipalities, provinces, selectedProvince, farms]);
 
   // Handle province selection
   const handleProvinceChange = (provinceIds: string[]) => {
@@ -297,6 +328,19 @@ export function UserManagement() {
     }
   };
 
+  if (!currentUser || currentUser.role === 'encoder') {
+    return <Navigate to="/" replace />;
+  }
+
+  const assignedMunicipalityIds = getAssignedMunicipalityIds(currentUser, farms);
+  const visibleUsers = users.filter((user) => {
+    if (currentUser.role === 'admin') return user.role !== 'admin';
+    if (user.role !== managedRole) return false;
+    return getAssignedMunicipalityIds(user, farms).some((municipalityId) =>
+      assignedMunicipalityIds.includes(municipalityId)
+    );
+  });
+
   return (
     <div className="bg-gray-50">
       <div className="bg-blue-600 text-white py-8 px-4">
@@ -304,7 +348,11 @@ export function UserManagement() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-4xl mb-2">User Management</h1>
-              <p className="text-blue-100">Manage system users and their permissions</p>
+              <p className="text-blue-100">
+                {currentUser.role === 'admin'
+                  ? 'Manage Validators and reset user passwords'
+                  : 'Create and manage Encoders for your municipality'}
+              </p>
             </div>
             <Button
               onClick={() => handleOpenDialog()}
@@ -312,7 +360,7 @@ export function UserManagement() {
               className="bg-white text-blue-600 hover:bg-blue-50"
             >
               <UserPlus className="h-5 w-5 mr-2" />
-              Add User
+              Add {managedRole === 'validator' ? 'Validator' : 'Encoder'}
             </Button>
           </div>
         </div>
@@ -320,7 +368,7 @@ export function UserManagement() {
 
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {users.map((user) => {
+          {visibleUsers.map((user) => {
             const assignedFarmCount = farms.filter((farm) =>
               user.assignedFarmIds.includes(farm.id)
             ).length;
@@ -335,7 +383,11 @@ export function UserManagement() {
                         {user.username}
                       </CardTitle>
                       <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
-                        {user.role === 'admin' ? 'Admin' : 'LGU Staff'}
+                        {user.role === 'admin'
+                          ? 'Admin'
+                          : user.role === 'validator'
+                          ? 'Validator'
+                          : 'Encoder'}
                       </Badge>
                     </div>
                     <div className="flex gap-1">
@@ -344,6 +396,11 @@ export function UserManagement() {
                         variant="ghost"
                         onClick={() => handleOpenDialog(user)}
                         className="h-8 w-8 p-0"
+                        title={
+                          currentUser.role === 'admin' && user.role === 'encoder'
+                            ? 'Reset Encoder password'
+                            : `Edit ${user.role}`
+                        }
                       >
                         <Edit className="h-4 w-4" />
                       </Button>
@@ -352,18 +409,18 @@ export function UserManagement() {
                         variant="ghost"
                         onClick={() => handleDeleteClick(user)}
                         className="h-8 w-8 p-0"
-                        disabled={user.role === 'admin'}
+                        disabled={user.role !== managedRole}
                         title={
-                          user.role === 'admin'
-                            ? 'Admin accounts cannot be deleted'
-                            : 'Delete user'
+                          user.role === managedRole
+                            ? `Delete ${user.role}`
+                            : 'The assigned Validator manages this Encoder account'
                         }
                       >
                         <Trash2
                           className={`h-4 w-4 ${
-                            user.role === 'admin'
-                              ? 'text-gray-300'
-                              : 'text-red-500'
+                            user.role === managedRole
+                              ? 'text-red-500'
+                              : 'text-gray-300'
                           }`}
                         />
                       </Button>
@@ -381,7 +438,7 @@ export function UserManagement() {
                       <p>{new Date(user.lastLogin).toLocaleDateString('en-US')}</p>
                     </div>
                   )}
-                  {user.role === 'user' && (
+                  {user.role !== 'admin' && (
                     <div className="text-sm pt-2 border-t">
                       <p className="text-gray-600">Assigned Farms</p>
                       <p className="font-medium">
@@ -395,10 +452,10 @@ export function UserManagement() {
           })}
         </div>
 
-        {users.length === 0 && (
+        {visibleUsers.length === 0 && (
           <Card>
             <CardContent className="py-12 text-center text-gray-500">
-              No users found. Click "Add User" to create the first user.
+              No {managedRole} accounts found. Use the button above to create one.
             </CardContent>
           </Card>
         )}
@@ -408,14 +465,32 @@ export function UserManagement() {
       <Dialog open={isDialogOpen} onOpenChange={handleCloseDialog}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingUser ? 'Edit User' : 'Add New User'}</DialogTitle>
+            <DialogTitle>
+              {currentUser.role === 'admin' && editingUser?.role === 'encoder'
+                ? 'Reset Encoder Password'
+                : editingUser
+                ? `Edit ${managedRole === 'validator' ? 'Validator' : 'Encoder'}`
+                : `Add ${managedRole === 'validator' ? 'Validator' : 'Encoder'}`}
+            </DialogTitle>
             <DialogDescription>
-              {editingUser ? 'Update user details and permissions' : 'Create a new user account'}
+              {currentUser.role === 'admin' && editingUser?.role === 'encoder'
+                ? `Set a new password for ${editingUser.username}`
+                : editingUser
+                ? 'Update user details and permissions'
+                : 'Create a new user account'}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit}>
             <div className="grid gap-4 py-4">
+              {currentUser.role === 'admin' && editingUser?.role === 'encoder' ? (
+                <div>
+                  <Label>Encoder</Label>
+                  <div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 text-sm font-medium">
+                    {editingUser.username}
+                  </div>
+                </div>
+              ) : (
               <div>
                 <Label htmlFor="username">
                   Full Name <span className="text-red-500">*</span>
@@ -428,7 +503,16 @@ export function UserManagement() {
                   required
                 />
               </div>
+              )}
 
+              <div>
+                <Label>User Role</Label>
+                <div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 text-sm font-medium capitalize">
+                  {editingUser?.role || managedRole}
+                </div>
+              </div>
+
+              {(!editingUser || currentUser.role === 'admin') && (
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="password">
@@ -490,8 +574,9 @@ export function UserManagement() {
                   </div>
                 </div>
               </div>
+              )}
 
-              {formData.role === 'user' && (
+              {currentUser.role === 'admin' && editingUser?.role !== 'encoder' ? (
                 <div className="space-y-4">
                   <div>
                     <Label className="mb-2 block">
@@ -530,14 +615,22 @@ export function UserManagement() {
                     </div>
                   )}
                 </div>
-              )}
+              ) : currentUser.role === 'validator' ? (
+                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+                  The Encoder will automatically be assigned to your municipality.
+                </div>
+              ) : null}
             </div>
 
             <DialogFooter>
                 <Button type="button" variant="outline" onClick={handleCloseDialog}>
                   Cancel
                 </Button>
-                <Button type="submit">{editingUser ? 'Update' : 'Create'} User</Button>
+                <Button type="submit">
+                  {currentUser.role === 'admin' && editingUser?.role === 'encoder'
+                    ? 'Reset Password'
+                    : `${editingUser ? 'Update' : 'Create'} User`}
+                </Button>
               </DialogFooter>
             </form>
         </DialogContent>
