@@ -74,10 +74,45 @@ export const getFarmById = (id: string): Farm | null => {
 };
 
 const MUNICIPALITY_ASSIGNMENT_PREFIX = 'municipality:';
+const PROVINCE_ASSIGNMENT_PREFIX = 'province:';
 
 export const getMunicipalityAssignmentToken = (
   municipalityId: string,
 ): string => `${MUNICIPALITY_ASSIGNMENT_PREFIX}${municipalityId}`;
+
+export const getProvinceAssignmentToken = (
+  provinceId: string,
+): string => `${PROVINCE_ASSIGNMENT_PREFIX}${provinceId}`;
+
+export const getAssignedProvinceIds = (
+  user: User,
+  farms: Farm[] = loadFarms(),
+  municipalities: Municipality[] = loadMunicipalities(),
+): string[] => {
+  if (user.role === 'admin') {
+    return loadProvinces().map((province) => province.id);
+  }
+
+  const municipalityIds = new Set([
+    ...user.assignedFarmIds
+      .filter((id) => id.startsWith(MUNICIPALITY_ASSIGNMENT_PREFIX))
+      .map((id) => id.slice(MUNICIPALITY_ASSIGNMENT_PREFIX.length)),
+    ...farms
+      .filter((farm) => user.assignedFarmIds.includes(farm.id))
+      .map((farm) => farm.municipalityId),
+  ]);
+
+  return [
+    ...new Set([
+      ...user.assignedFarmIds
+        .filter((id) => id.startsWith(PROVINCE_ASSIGNMENT_PREFIX))
+        .map((id) => id.slice(PROVINCE_ASSIGNMENT_PREFIX.length)),
+      ...municipalities
+        .filter((municipality) => municipalityIds.has(municipality.id))
+        .map((municipality) => municipality.provinceId),
+    ]),
+  ];
+};
 
 export const getAssignedMunicipalityIds = (
   user: User,
@@ -87,9 +122,18 @@ export const getAssignedMunicipalityIds = (
     return [...new Set(farms.map((farm) => farm.municipalityId))];
   }
 
+  const assignedProvinceIds = user.assignedFarmIds
+    .filter((id) => id.startsWith(PROVINCE_ASSIGNMENT_PREFIX))
+    .map((id) => id.slice(PROVINCE_ASSIGNMENT_PREFIX.length));
+
   return [
     ...new Set(
       [
+        ...loadMunicipalities()
+          .filter((municipality) =>
+            assignedProvinceIds.includes(municipality.provinceId),
+          )
+          .map((municipality) => municipality.id),
         ...user.assignedFarmIds
           .filter((id) => id.startsWith(MUNICIPALITY_ASSIGNMENT_PREFIX))
           .map((id) => id.slice(MUNICIPALITY_ASSIGNMENT_PREFIX.length)),
@@ -410,7 +454,7 @@ export function getInitialFarms(): Farm[] {
         name: `${municipality.name} Fish Farm ${i}`,
         municipalityId: municipality.id,
         location: `Barangay ${i}, ${municipality.name}`,
-        area: 5 + Math.random() * 20,
+        area: Math.round((5 + Math.random() * 20) * 10000),
         established: `20${15 + Math.floor(Math.random() * 8)}-${String(Math.floor(Math.random() * 12) + 1).padStart(2, '0')}-15`,
         manager: ['Juan Dela Cruz', 'Maria Santos', 'Pedro Reyes', 'Ana Garcia', 'Jose Fernandez'][munIndex % 5],
       });

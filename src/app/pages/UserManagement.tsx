@@ -15,7 +15,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
-import { loadUsers, addUser, updateUser, deleteUser, loadFarms, loadMunicipalities, loadProvinces, getAssignedMunicipalityIds, getMunicipalityAssignmentToken, getCurrentUser } from '../lib/storage';
+import {
+  loadUsers,
+  addUser,
+  updateUser,
+  deleteUser,
+  loadFarms,
+  loadMunicipalities,
+  loadProvinces,
+  getAssignedProvinceIds,
+  getProvinceAssignmentToken,
+  getAssignedMunicipalityIds,
+  getMunicipalityAssignmentToken,
+  getCurrentUser,
+} from '../lib/storage';
 import { User, Farm, Municipality, Province } from '../types';
 import { UserPlus, Edit, Trash2, Users, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
@@ -90,32 +103,29 @@ export function UserManagement() {
       });
       setSelectedFarmIds(user.assignedFarmIds);
 
-      const fullySelectedMunicipality = getAssignedMunicipalityIds(user, farms)[0];
-
-      if (fullySelectedMunicipality) {
-        setSelectedMunicipality(fullySelectedMunicipality);
-
-        // Determine province from selected municipality
-        const municipality = municipalities.find((m) => m.id === fullySelectedMunicipality);
-        if (municipality) {
-          setSelectedProvince(municipality.provinceId);
-        }
+      if (user.role === 'validator') {
+        setSelectedProvince(
+          getAssignedProvinceIds(user, farms, municipalities)[0] || '',
+        );
+        setSelectedMunicipality('');
+      } else {
+        const fullySelectedMunicipality = getAssignedMunicipalityIds(user, farms)[0];
+        setSelectedMunicipality(fullySelectedMunicipality || '');
+        setSelectedProvince(
+          currentUser?.role === 'validator'
+            ? getAssignedProvinceIds(currentUser, farms, municipalities)[0] || ''
+            : municipalities.find((item) => item.id === fullySelectedMunicipality)
+                ?.provinceId || '',
+        );
       }
     } else {
       resetForm();
       if (currentUser?.role === 'validator') {
-        const municipalityId = getAssignedMunicipalityIds(currentUser, farms)[0] || '';
-        const municipality = municipalities.find((item) => item.id === municipalityId);
-        const farmIds = farms
-          .filter((farm) => farm.municipalityId === municipalityId)
-          .map((farm) => farm.id);
-        setSelectedMunicipality(municipalityId);
-        setSelectedProvince(municipality?.provinceId || '');
-        setSelectedFarmIds(
-          municipalityId
-            ? [getMunicipalityAssignmentToken(municipalityId), ...farmIds]
-            : []
+        setSelectedProvince(
+          getAssignedProvinceIds(currentUser, farms, municipalities)[0] || '',
         );
+        setSelectedMunicipality('');
+        setSelectedFarmIds([]);
       }
     }
     setIsDialogOpen(true);
@@ -198,24 +208,32 @@ export function UserManagement() {
       return;
     }
 
-    if (!selectedMunicipality) {
-      toast.error(`Please assign a municipality to the ${targetRole}`);
+    if (targetRole === 'validator' && !selectedProvince) {
+      toast.error('Please assign a province to the Validator');
       return;
     }
 
-    const municipalityAssignments = selectedMunicipality
-      ? [
-          getMunicipalityAssignmentToken(selectedMunicipality),
-          ...selectedFarmIds.filter((id) => !id.startsWith('municipality:')),
-        ]
-      : [];
+    if (targetRole === 'encoder' && !selectedMunicipality) {
+      toast.error('Please assign a municipality to the Encoder');
+      return;
+    }
+
+    const geographicAssignments =
+      targetRole === 'validator'
+        ? [getProvinceAssignmentToken(selectedProvince)]
+        : [
+            getMunicipalityAssignmentToken(selectedMunicipality),
+            ...farms
+              .filter((farm) => farm.municipalityId === selectedMunicipality)
+              .map((farm) => farm.id),
+          ];
 
     if (editingUser) {
       const updates: Partial<User> = {
         username: formData.username,
         role: targetRole,
         twoFactorEnabled: formData.twoFactorEnabled,
-        assignedFarmIds: municipalityAssignments,
+        assignedFarmIds: geographicAssignments,
       };
 
       if (formData.password) {
@@ -231,7 +249,7 @@ export function UserManagement() {
         username: formData.username,
         password: hashed,
         role: targetRole,
-        assignedFarmIds: municipalityAssignments,
+        assignedFarmIds: geographicAssignments,
         twoFactorEnabled: formData.twoFactorEnabled,
       });
       toast.success(`User ${formData.username} created successfully`);
@@ -351,7 +369,7 @@ export function UserManagement() {
               <p className="text-blue-100">
                 {currentUser.role === 'admin'
                   ? 'Manage Validators and reset user passwords'
-                  : 'Create and manage Encoders for your municipality'}
+                  : 'Create and manage Encoders within your assigned province'}
               </p>
             </div>
             <Button
@@ -369,9 +387,14 @@ export function UserManagement() {
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {visibleUsers.map((user) => {
-            const assignedFarmCount = farms.filter((farm) =>
-              user.assignedFarmIds.includes(farm.id)
-            ).length;
+            const assignedProvince = provinces.find((province) =>
+              getAssignedProvinceIds(user, farms, municipalities).includes(
+                province.id,
+              ),
+            );
+            const assignedMunicipality = municipalities.find((municipality) =>
+              getAssignedMunicipalityIds(user, farms).includes(municipality.id),
+            );
 
             return (
               <Card key={user.id} className="hover:shadow-lg transition-shadow">
@@ -440,9 +463,13 @@ export function UserManagement() {
                   )}
                   {user.role !== 'admin' && (
                     <div className="text-sm pt-2 border-t">
-                      <p className="text-gray-600">Assigned Farms</p>
+                      <p className="text-gray-600">
+                        Assigned {user.role === 'validator' ? 'Province' : 'Municipality'}
+                      </p>
                       <p className="font-medium">
-                        {assignedFarmCount} {assignedFarmCount === 1 ? 'farm' : 'farms'}
+                        {user.role === 'validator'
+                          ? assignedProvince?.name || 'Not assigned'
+                          : assignedMunicipality?.name || 'Not assigned'}
                       </p>
                     </div>
                   )}
@@ -577,7 +604,7 @@ export function UserManagement() {
               )}
 
               {currentUser.role === 'admin' && editingUser?.role !== 'encoder' ? (
-                <div className="space-y-4">
+                <div>
                   <div>
                     <Label className="mb-2 block">
                       Assigned Province
@@ -592,32 +619,28 @@ export function UserManagement() {
                       multiple={false}
                     />
                   </div>
-
-                  {selectedProvince && (
-                    <div>
-                      <Label className="mb-2 block">
-                        Assigned Municipality
-                      </Label>
-                      <Combobox
-                        options={municipalityOptions}
-                        value={selectedMunicipality ? [selectedMunicipality] : []}
-                        onChange={handleMunicipalityChange}
-                        placeholder="Select a municipality..."
-                        searchPlaceholder="Search municipalities..."
-                        emptyText="No municipalities found in selected province."
-                        multiple={false}
-                      />
-                      <p className="text-xs text-gray-500 mt-1">
-                        {farms.filter((farm) =>
-                          selectedFarmIds.includes(farm.id)
-                        ).length} farm(s) will be assigned
-                      </p>
-                    </div>
-                  )}
                 </div>
               ) : currentUser.role === 'validator' ? (
-                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-                  The Encoder will automatically be assigned to your municipality.
+                <div className="space-y-4">
+                  <div>
+                    <Label>Assigned Province</Label>
+                    <div className="mt-1 rounded-md border bg-slate-50 px-3 py-2 text-sm font-medium">
+                      {provinces.find((province) => province.id === selectedProvince)
+                        ?.name || 'No province assigned'}
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="mb-2 block">Assigned Municipality/City</Label>
+                    <Combobox
+                      options={municipalityOptions}
+                      value={selectedMunicipality ? [selectedMunicipality] : []}
+                      onChange={handleMunicipalityChange}
+                      placeholder="Select a municipality or city..."
+                      searchPlaceholder="Search municipalities and cities..."
+                      emptyText="No municipalities or cities found in your province."
+                      multiple={false}
+                    />
+                  </div>
                 </div>
               ) : null}
             </div>

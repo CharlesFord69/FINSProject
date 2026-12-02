@@ -56,6 +56,7 @@ import {
   Lock,
 } from "lucide-react"
 import { toast } from "sonner"
+import { formatSquareMeters } from "../lib/units"
 
 const emptyForm = {
   name: "",
@@ -372,11 +373,7 @@ export function MyFarms() {
                         </p>
                         <div className="flex gap-2 flex-wrap">
                           <Badge variant="outline">
-                            Area:{" "}
-                            {Math.round(
-                              farm.area > 1000 ? farm.area : farm.area * 10000,
-                            ).toLocaleString()}{" "}
-                            sqm
+                            Area: {formatSquareMeters(farm.area)} sqm
                           </Badge>
                           <Badge variant="secondary">
                             {cageCount} Culture Units

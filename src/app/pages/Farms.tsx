@@ -6,6 +6,7 @@ import { getMunicipalityById, getFarmsByMunicipality, getCagesByFarm, getProvinc
 import { Municipality, Farm } from '../types';
 import { ArrowLeft, Warehouse, ChevronRight, AlertCircle, CheckCircle } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
+import { formatSquareMeters } from '../lib/units';
 
 export function Farms() {
   const { municipalityId } = useParams<{ municipalityId: string }>();
@@ -125,7 +126,7 @@ export function Farms() {
                     <div className="flex gap-2 flex-wrap">
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <Badge variant="outline">Area: {Math.round(farm.area > 1000 ? farm.area : farm.area * 10000).toLocaleString()} sqm</Badge>
+                          <Badge variant="outline">Area: {formatSquareMeters(farm.area)} sqm</Badge>
                         </TooltipTrigger>
                         <TooltipContent>Total farm area in square meters</TooltipContent>
                       </Tooltip>

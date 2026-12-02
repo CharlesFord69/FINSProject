@@ -23,6 +23,7 @@ import { loadCages, saveCages, loadFarms, loadFishSpecies, getCurrentUser, loadM
 import { Cage, Farm, FishSpecies, Municipality, Province } from '../types';
 import { Plus, Edit, Trash2, Waves, Search, ChevronRight, Home, ArrowLeft, List, Grid } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatSquareMeters } from '../lib/units';
 
 export function PondsCagesManagement() {
   const currentUser = getCurrentUser();
@@ -456,7 +457,7 @@ export function PondsCagesManagement() {
                               </div>
                             </td>
                             <td className="py-3 px-4">
-                              {Math.round(farmArea > 1000 ? farmArea : farmArea * 10000).toLocaleString()}
+                              {formatSquareMeters(farmArea)}
                             </td>
                             <td className="py-3 px-4">{cage.status === 'inactive' ? 'N/A' : (cage.species || 'N/A')}</td>
                             <td className="py-3 px-4">{cage.status === 'inactive' ? 'N/A' : (cage.currentPopulation?.toLocaleString() || 'N/A')}</td>

@@ -7,6 +7,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import {
   getAssignedMunicipalityIds,
+  addRestockHistory,
   getCurrentUser,
   loadAlerts,
   loadCages,
@@ -14,12 +15,18 @@ import {
   updateAlert,
   updateCage,
 } from '../lib/storage';
-import { Alert, Cage, Farm } from '../types';
+import { Alert, Cage, Farm, RestockHistory } from '../types';
 
 interface ValidationData extends Partial<Cage> {
   farmId?: string;
   farmName?: string;
   submittedBy?: string;
+  previousPopulation?: number;
+  newPopulation?: number;
+  newStockingDate?: string;
+  newHarvestDate?: string;
+  reason?: RestockHistory['reason'];
+  reasonDetails?: string;
 }
 
 export function Validation() {
@@ -49,7 +56,9 @@ export function Validation() {
       loadAlerts()
         .filter(
           (alert) =>
-            alert.parameter === 'culture_unit_validation' &&
+            ['culture_unit_validation', 'restock_validation'].includes(
+              alert.parameter || '',
+            ) &&
             visibleCageIds.has(alert.cageId)
         )
         .sort(
@@ -75,8 +84,18 @@ export function Validation() {
   const handleValidation = (alert: Alert, approved: boolean) => {
     const proposedData = getValidationData(alert);
     const cage = cages.find((item) => item.id === alert.cageId);
+    const isRestock = alert.parameter === 'restock_validation';
     if (!proposedData || !cage || currentUser?.role !== 'validator') {
       toast.error('The submitted data is incomplete or no longer available');
+      return;
+    }
+    if (
+      isRestock &&
+      (proposedData.newPopulation === undefined ||
+        !proposedData.newStockingDate ||
+        !proposedData.reason)
+    ) {
+      toast.error('The submitted restock data is incomplete');
       return;
     }
 
@@ -92,14 +111,33 @@ export function Validation() {
     }
 
     if (approved) {
-      updateCage(alert.cageId, {
-        waterType: proposedData.waterType,
-        species: proposedData.species,
-        currentPopulation: proposedData.currentPopulation,
-        stockingDate: proposedData.stockingDate,
-        harvestDate: proposedData.harvestDate,
-        status: proposedData.status,
-      });
+      if (isRestock) {
+        addRestockHistory({
+          cageId: cage.id,
+          timestamp: new Date().toISOString(),
+          reason: proposedData.reason!,
+          reasonDetails: proposedData.reasonDetails,
+          previousPopulation: cage.currentPopulation ?? 0,
+          newPopulation: proposedData.newPopulation!,
+          newStockingDate: proposedData.newStockingDate!,
+          newHarvestDate: proposedData.newHarvestDate,
+          recordedBy: proposedData.submittedBy || 'Unknown',
+        });
+        updateCage(alert.cageId, {
+          currentPopulation: proposedData.newPopulation,
+          stockingDate: proposedData.newStockingDate,
+          harvestDate: proposedData.newHarvestDate,
+        });
+      } else {
+        updateCage(alert.cageId, {
+          waterType: proposedData.waterType,
+          species: proposedData.species,
+          currentPopulation: proposedData.currentPopulation,
+          stockingDate: proposedData.stockingDate,
+          harvestDate: proposedData.harvestDate,
+          status: proposedData.status,
+        });
+      }
     }
 
     updateAlert(alert.id, {
@@ -111,8 +149,12 @@ export function Validation() {
     loadData();
     toast.success(
       approved
-        ? 'Culture-unit data approved and applied'
-        : 'Culture-unit data returned to the Encoder'
+        ? isRestock
+          ? 'Restock approved and applied'
+          : 'Culture-unit data approved and applied'
+        : isRestock
+          ? 'Restock returned to the Encoder'
+          : 'Culture-unit data returned to the Encoder'
     );
   };
 
@@ -126,7 +168,7 @@ export function Validation() {
         <div className="max-w-7xl mx-auto">
           <h1 className="text-4xl mb-2">Data Validation</h1>
           <p className="text-blue-100">
-            Review culture-unit data submitted by Encoders
+            Review culture-unit data and restocks submitted by Encoders
           </p>
         </div>
       </div>
@@ -143,14 +185,14 @@ export function Validation() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Culture Unit Data for Review</CardTitle>
+            <CardTitle>Encoder Submissions for Review</CardTitle>
           </CardHeader>
           <CardContent>
             {submissions.length === 0 ? (
               <div className="py-12 text-center">
                 <CheckCircle className="w-12 h-12 text-gray-300 mx-auto mb-4" />
                 <p className="text-gray-500">
-                  No culture-unit data is waiting for review
+                  No Encoder submissions are waiting for review
                 </p>
               </div>
             ) : (
@@ -160,6 +202,8 @@ export function Validation() {
                     <tr className="border-b">
                       <th className="text-left py-3 px-4 font-semibold">Farm</th>
                       <th className="text-left py-3 px-4 font-semibold">Culture Unit</th>
+                      <th className="text-left py-3 px-4 font-semibold">Submission</th>
+                      <th className="text-left py-3 px-4 font-semibold">Details</th>
                       <th className="text-left py-3 px-4 font-semibold">Submitted By</th>
                       <th className="text-left py-3 px-4 font-semibold">Water Type</th>
                       <th className="text-left py-3 px-4 font-semibold">Species</th>
@@ -181,6 +225,8 @@ export function Validation() {
                         alert.status === 'active'
                           ? 'Pending'
                           : alert.threshold || 'Reviewed';
+                      const isRestock =
+                        alert.parameter === 'restock_validation';
 
                       return (
                         <tr key={alert.id} className="border-b hover:bg-gray-50">
@@ -191,20 +237,50 @@ export function Validation() {
                             {alert.cageName || cage?.name || 'Unknown'}
                           </td>
                           <td className="py-3 px-4">
+                            <Badge variant="outline">
+                              {isRestock ? 'Restock' : 'Culture Unit Data'}
+                            </Badge>
+                          </td>
+                          <td className="py-3 px-4">
+                            {isRestock ? (
+                              <div>
+                                <p className="font-medium capitalize">
+                                  {proposedData?.reason || 'Restock'}
+                                </p>
+                                {proposedData?.reasonDetails && (
+                                  <p className="text-xs text-gray-500">
+                                    {proposedData.reasonDetails}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
                             {proposedData?.submittedBy || 'Unknown'}
                           </td>
                           <td className="py-3 px-4 capitalize">
-                            {proposedData?.waterType || '—'}
-                          </td>
-                          <td className="py-3 px-4">{proposedData?.species || '—'}</td>
-                          <td className="py-3 px-4">
-                            {proposedData?.currentPopulation?.toLocaleString() || '0'}
+                            {proposedData?.waterType || cage?.waterType || '—'}
                           </td>
                           <td className="py-3 px-4">
-                            {proposedData?.stockingDate || '—'}
+                            {proposedData?.species || cage?.species || '—'}
                           </td>
                           <td className="py-3 px-4">
-                            {proposedData?.harvestDate || '—'}
+                            {(isRestock
+                              ? proposedData?.newPopulation
+                              : proposedData?.currentPopulation
+                            )?.toLocaleString() || '0'}
+                          </td>
+                          <td className="py-3 px-4">
+                            {(isRestock
+                              ? proposedData?.newStockingDate
+                              : proposedData?.stockingDate) || '—'}
+                          </td>
+                          <td className="py-3 px-4">
+                            {(isRestock
+                              ? proposedData?.newHarvestDate
+                              : proposedData?.harvestDate) || '—'}
                           </td>
                           <td className="py-3 px-4">
                             <Badge

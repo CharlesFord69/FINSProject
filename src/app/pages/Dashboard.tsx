@@ -33,6 +33,7 @@ import {
   Info,
 } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
+import { formatSquareMeters } from '../lib/units';
 
 const emptyFilters: DashboardFilterState = {
   region: '',
@@ -655,7 +656,7 @@ export function Dashboard() {
                               </div>
                             </td>
                             <td className="py-3 px-4">
-                              {Math.round(farmArea > 1000 ? farmArea : farmArea * 10000).toLocaleString()}
+                              {formatSquareMeters(farmArea)}
                             </td>
                             <td className="py-3 px-4">{cage.status === 'inactive' ? 'N/A' : (cage.species || 'N/A')}</td>
                             <td className="py-3 px-4">{cage.status === 'inactive' ? 'N/A' : (cage.currentPopulation?.toLocaleString() || 'N/A')}</td>

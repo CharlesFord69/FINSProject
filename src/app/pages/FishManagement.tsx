@@ -111,12 +111,25 @@ export function FishManagement() {
       return;
     }
 
+    const normalizedName = formData.name.trim().toLocaleLowerCase();
+    const duplicateSpecies = species.find(
+      (item) =>
+        item.id !== editingSpecies?.id &&
+        item.name.trim().toLocaleLowerCase() === normalizedName,
+    );
+    if (duplicateSpecies) {
+      toast.warning(
+        `${duplicateSpecies.name} already exists and cannot be added again.`,
+      );
+      return;
+    }
+
     const validPrices = priceLevels
       .filter(p => p.trim() !== '' && !isNaN(parseFloat(p)))
       .map(p => parseFloat(p));
 
     const speciesData: Omit<FishSpecies, 'id' | 'createdAt'> = {
-      name: formData.name,
+      name: formData.name.trim(),
       waterType: formData.waterType,
       mortalityRate: parseFloat(formData.mortalityRate),
       maxGrowth: parseInt(formData.maxGrowth),
