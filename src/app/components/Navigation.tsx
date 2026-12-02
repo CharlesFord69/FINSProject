@@ -1,8 +1,15 @@
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Home, Database, Fish, AlertTriangle, CheckCircle, Menu, LogOut, User, Users } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from './ui/button';
-import { getCurrentUser, logout } from '../lib/storage';
+import {
+  getAssignedMunicipalityIds,
+  getCurrentUser,
+  loadAlerts,
+  loadCages,
+  loadFarms,
+  logout,
+} from '../lib/storage';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
 import {
   Dialog,
@@ -19,7 +26,57 @@ export function Navigation() {
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+  const [pendingValidationCount, setPendingValidationCount] = useState(0);
   const currentUser = getCurrentUser();
+
+  useEffect(() => {
+    const updatePendingValidationCount = () => {
+      if (currentUser?.role !== 'validator') {
+        setPendingValidationCount(0);
+        return;
+      }
+
+      const farms = loadFarms();
+      const assignedMunicipalityIds = getAssignedMunicipalityIds(
+        currentUser,
+        farms,
+      );
+      const visibleFarmIds = new Set(
+        farms
+          .filter((farm) =>
+            assignedMunicipalityIds.includes(farm.municipalityId),
+          )
+          .map((farm) => farm.id),
+      );
+      const visibleCageIds = new Set(
+        loadCages()
+          .filter((cage) => visibleFarmIds.has(cage.farmId))
+          .map((cage) => cage.id),
+      );
+
+      setPendingValidationCount(
+        loadAlerts().filter(
+          (alert) =>
+            alert.status === 'active' &&
+            ['culture_unit_validation', 'restock_validation'].includes(
+              alert.parameter || '',
+            ) &&
+            visibleCageIds.has(alert.cageId),
+        ).length,
+      );
+    };
+
+    updatePendingValidationCount();
+    window.addEventListener(
+      'fins:alerts-changed',
+      updatePendingValidationCount,
+    );
+    return () =>
+      window.removeEventListener(
+        'fins:alerts-changed',
+        updatePendingValidationCount,
+      );
+  }, [currentUser?.id, location.pathname]);
 
   const handleLogoutClick = () => {
     setShowLogoutDialog(true);
@@ -90,6 +147,12 @@ export function Navigation() {
                     >
                       <Icon className="w-4 h-4" />
                       <span>{item.label}</span>
+                      {item.path === '/validation' &&
+                        pendingValidationCount > 0 && (
+                          <span className="inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white">
+                            {pendingValidationCount}
+                          </span>
+                        )}
                     </Link>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">{item.tooltip}</TooltipContent>
@@ -163,6 +226,12 @@ export function Navigation() {
                 >
                   <Icon className="w-4 h-4" />
                   <span>{item.label}</span>
+                  {item.path === '/validation' &&
+                    pendingValidationCount > 0 && (
+                      <span className="ml-auto inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white">
+                        {pendingValidationCount}
+                      </span>
+                    )}
                 </Link>
               );
             })}

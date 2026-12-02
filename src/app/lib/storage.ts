@@ -333,7 +333,13 @@ export const getProductionByCage = (cageId: string): Production[] => {
 
 // Alert operations
 export const loadAlerts = (): Alert[] => loadFromStorage<Alert>(STORAGE_KEYS.ALERTS, []);
-export const saveAlerts = (alerts: Alert[]): void => { saveToStorage(STORAGE_KEYS.ALERTS, alerts); syncAlerts(alerts).catch(console.warn); };
+export const saveAlerts = (alerts: Alert[]): void => {
+  saveToStorage(STORAGE_KEYS.ALERTS, alerts);
+  syncAlerts(alerts).catch(console.warn);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('fins:alerts-changed'));
+  }
+};
 
 export const addAlert = (alert: Omit<Alert, 'id'>): Alert => {
   const alerts = loadAlerts();

@@ -88,6 +88,14 @@ export function FarmDetail() {
     }
   };
 
+  const hasPendingCultureUnitValidation = (cageId: string) =>
+    loadAlerts().some(
+      (alert) =>
+        alert.cageId === cageId &&
+        alert.parameter === 'culture_unit_validation' &&
+        alert.status === 'active',
+    );
+
   const resetForm = () => {
     setFormData({
       name: '',
@@ -231,6 +239,14 @@ export function FarmDetail() {
   const handleOpenInputDialog = (cage: Cage, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+
+    if (hasPendingCultureUnitValidation(cage.id)) {
+      toast.warning(
+        'This culture unit already has data awaiting Validator review.',
+      );
+      return;
+    }
+
     setInputCage(cage);
 
     // Auto-fill stocking date with today's date if not set
@@ -337,12 +353,7 @@ export function FarmDetail() {
       return;
     }
 
-    const hasPendingValidation = loadAlerts().some(
-      (alert) =>
-        alert.cageId === inputCage.id &&
-        alert.parameter === 'culture_unit_validation' &&
-        alert.status === 'active'
-    );
+    const hasPendingValidation = hasPendingCultureUnitValidation(inputCage.id);
     if (hasPendingValidation) {
       toast.error('This culture unit already has data awaiting validation');
       return;
@@ -756,6 +767,8 @@ export function FarmDetail() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {cages.map((cage) => {
             const utilizationRate = ((cage.currentPopulation || 0) / cage.capacity) * 100;
+            const hasPendingValidation =
+              hasPendingCultureUnitValidation(cage.id);
 
             return (
               <div key={cage.id} className="relative">
@@ -854,8 +867,14 @@ export function FarmDetail() {
                         className="w-full"
                         variant="outline"
                         onClick={(e) => handleOpenInputDialog(cage, e)}
+                        disabled={hasPendingValidation}
+                        title={
+                          hasPendingValidation
+                            ? 'Data for this culture unit is awaiting Validator review'
+                            : 'Input culture-unit data'
+                        }
                       >
-                        Input
+                        {hasPendingValidation ? 'Pending Validation' : 'Input'}
                       </Button>
                       {cage.currentPopulation && cage.currentPopulation > 0 && (
                         <Button

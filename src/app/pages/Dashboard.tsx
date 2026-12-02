@@ -31,9 +31,11 @@ import {
   List,
   Grid,
   Info,
+  Download,
 } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
 import { formatSquareMeters } from '../lib/units';
+import { toast } from 'sonner';
 
 const emptyFilters: DashboardFilterState = {
   region: '',
@@ -43,6 +45,41 @@ const emptyFilters: DashboardFilterState = {
   years: [],
   species: [],
 };
+
+type ExcelValue = string | number;
+
+const escapeExcelXml = (value: ExcelValue): string =>
+  String(value)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
+const createExcelWorksheet = (
+  name: string,
+  rows: ExcelValue[][],
+): string => `
+  <Worksheet ss:Name="${escapeExcelXml(name)}">
+    <Table>
+      ${rows
+        .map(
+          (row, rowIndex) => `
+        <Row>
+          ${row
+            .map(
+              (value) => `
+            <Cell${rowIndex === 0 ? ' ss:StyleID="Header"' : ''}>
+              <Data ss:Type="${typeof value === 'number' ? 'Number' : 'String'}">${escapeExcelXml(value)}</Data>
+            </Cell>`,
+            )
+            .join('')}
+        </Row>`,
+        )
+        .join('')}
+    </Table>
+  </Worksheet>`;
 
 export function Dashboard() {
   const currentUser = getCurrentUser();
@@ -362,6 +399,176 @@ export function Dashboard() {
     setDraftFilters((current) => ({ ...current, [key]: clearedValue }));
   };
 
+  const handleExportExcel = () => {
+    if (filteredCages.length === 0) {
+      toast.warning('There is no data matching the current filters to export');
+      return;
+    }
+
+    const filteredCageIds = new Set(filteredCages.map((cage) => cage.id));
+    const exportedHarvestHistory = harvestHistory.filter((record) =>
+      filteredCageIds.has(record.cageId),
+    );
+    const cultureUnitRows: ExcelValue[][] = [
+      [
+        'Region',
+        'Province',
+        'Municipality / City',
+        'Farm',
+        'Farm Location',
+        'Farm Area (sqm)',
+        'Established',
+        'Manager',
+        'Owner Phone',
+        'Culture Unit',
+        'Type',
+        'Status',
+        'Maximum Capacity (Pieces)',
+        'Current Pieces',
+        'Estimated Harvest Pieces',
+        'Utilization (%)',
+        'Length',
+        'Width',
+        'Water Type',
+        'Species',
+        'Stocking Date',
+        'Expected Harvest Date',
+        'Total Harvested',
+        'Last Harvest Date',
+      ],
+      ...filteredCages.map((cage) => {
+        const farm = farms.find((item) => item.id === cage.farmId);
+        const municipality = municipalities.find(
+          (item) => item.id === farm?.municipalityId,
+        );
+        const province = provinces.find(
+          (item) => item.id === municipality?.provinceId,
+        );
+        const cageHarvests = exportedHarvestHistory.filter(
+          (record) => record.cageId === cage.id,
+        );
+        const latestHarvest = [...cageHarvests].sort(
+          (a, b) =>
+            new Date(b.harvestDate).getTime() -
+            new Date(a.harvestDate).getTime(),
+        )[0];
+
+        return [
+          province?.region || '',
+          province?.name || '',
+          municipality?.name || '',
+          farm?.name || '',
+          farm?.location || '',
+          farm?.area || 0,
+          farm?.established || '',
+          farm?.manager || '',
+          farm?.ownerPhone || '',
+          cage.name,
+          cage.type,
+          cage.status || '',
+          cage.capacity,
+          cage.currentPopulation || 0,
+          cage.estimatedLivestockCount || 0,
+          cage.capacity
+            ? Number(
+                (((cage.currentPopulation || 0) / cage.capacity) * 100).toFixed(
+                  2,
+                ),
+              )
+            : 0,
+          cage.dimensions?.length || 0,
+          cage.dimensions?.width || 0,
+          cage.waterType || '',
+          cage.species || '',
+          cage.stockingDate || '',
+          cage.harvestDate || '',
+          cageHarvests.reduce(
+            (total, record) => total + record.harvestedQuantity,
+            0,
+          ),
+          latestHarvest?.harvestDate || '',
+        ];
+      }),
+    ];
+
+    const appliedFilterRows = (
+      Object.entries(appliedFilters) as Array<
+        [keyof DashboardFilterState, string | string[]]
+      >
+    )
+      .filter(([, value]) =>
+        Array.isArray(value) ? value.length > 0 : Boolean(value),
+      )
+      .map(([key, value]) => [
+        getAppliedLabel(key, value).split(': ')[0],
+        getAppliedLabel(key, value).split(': ').slice(1).join(': '),
+      ]);
+    const filterRows: ExcelValue[][] = [
+      ['Filter', 'Applied Value'],
+      ['Generated At', new Date().toLocaleString('en-US')],
+      ['Search', searchTerm.trim() || 'All'],
+      ...(appliedFilterRows.length > 0
+        ? appliedFilterRows
+        : [['Dashboard Filters', 'All']]),
+      ['Exported Culture Units', filteredCages.length],
+    ];
+    const harvestRows: ExcelValue[][] = [
+      [
+        'Farm',
+        'Culture Unit',
+        'Species',
+        'Water Type',
+        'Harvested Pieces',
+        'Stocking Date',
+        'Harvest Date',
+        'Recorded By',
+        'Recorded At',
+      ],
+      ...exportedHarvestHistory.map((record) => [
+        record.farmName,
+        record.cageName,
+        record.species,
+        record.waterType || '',
+        record.harvestedQuantity,
+        record.stockingDate || '',
+        record.harvestDate,
+        record.recordedBy,
+        record.timestamp,
+      ]),
+    ];
+
+    const workbook = `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:o="urn:schemas-microsoft-com:office:office"
+  xmlns:x="urn:schemas-microsoft-com:office:excel"
+  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="Header">
+      <Font ss:Bold="1"/>
+      <Interior ss:Color="#DCE6F1" ss:Pattern="Solid"/>
+    </Style>
+  </Styles>
+  ${createExcelWorksheet('Filter Summary', filterRows)}
+  ${createExcelWorksheet('Culture Units', cultureUnitRows)}
+  ${createExcelWorksheet('Harvest History', harvestRows)}
+</Workbook>`;
+    const blob = new Blob([workbook], {
+      type: 'application/vnd.ms-excel;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `fins-data-${new Date().toISOString().split('T')[0]}.xls`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(
+      `${filteredCages.length} culture unit${filteredCages.length === 1 ? '' : 's'} exported to Excel`,
+    );
+  };
+
   // Group cages by Owner
   const groupedByOwner = React.useMemo(() => {
     const groups: Record<string, { cages: Cage[]; farm: Farm }> = {};
@@ -473,15 +680,26 @@ export function Dashboard() {
           <CardContent className="pt-6">
             <AdvancedDashboardFilter
               searchControl={
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    placeholder="Search by name, province, municipality, farm, or species..."
-                    value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    className="pl-10"
-                  />
-                </div>
+                <>
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by name, province, municipality, farm, or species..."
+                      value={searchTerm}
+                      onChange={(event) => setSearchTerm(event.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleExportExcel}
+                    className="shrink-0"
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    Export Excel
+                  </Button>
+                </>
               }
               draft={draftFilters}
               applied={appliedFilters}
