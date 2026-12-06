@@ -6,6 +6,16 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -50,6 +60,8 @@ export function Validation() {
   const [cages, setCages] = useState<Cage[]>([]);
   const [farms, setFarms] = useState<Farm[]>([]);
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
+  const [rejectionTarget, setRejectionTarget] = useState<Alert | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
 
   const loadData = () => {
     const allFarms = loadFarms();
@@ -97,7 +109,11 @@ export function Validation() {
     }
   };
 
-  const handleValidation = (alert: Alert, approved: boolean) => {
+  const handleValidation = (
+    alert: Alert,
+    approved: boolean,
+    rejectionReasonValue = '',
+  ) => {
     const proposedData = getValidationData(alert);
     const cage = cages.find((item) => item.id === alert.cageId);
     const isRestock = alert.parameter === 'restock_validation';
@@ -109,6 +125,8 @@ export function Validation() {
       isRestock &&
       (proposedData.newPopulation === undefined ||
         !proposedData.newStockingDate ||
+        !proposedData.speciesId ||
+        !proposedData.species ||
         !proposedData.reason)
     ) {
       toast.error('The submitted restock data is incomplete');
@@ -117,13 +135,11 @@ export function Validation() {
 
     let reviewNote = 'Approved';
     if (!approved) {
-      const reason = window.prompt('Why is this data being rejected?');
-      if (reason === null) return;
-      if (!reason.trim()) {
+      if (!rejectionReasonValue.trim()) {
         toast.error('Please provide a rejection reason');
         return;
       }
-      reviewNote = `Rejected: ${reason.trim()}`;
+      reviewNote = `Rejected: ${rejectionReasonValue.trim()}`;
     }
 
     if (approved) {
@@ -140,9 +156,13 @@ export function Validation() {
           recordedBy: proposedData.submittedBy || 'Unknown',
         });
         updateCage(alert.cageId, {
+          speciesId: proposedData.speciesId,
+          species: proposedData.species,
+          waterType: proposedData.waterType,
           currentPopulation: proposedData.newPopulation,
           stockingDate: proposedData.newStockingDate,
           harvestDate: proposedData.newHarvestDate,
+          status: 'active',
         });
       } else {
         updateCage(alert.cageId, {
@@ -163,6 +183,10 @@ export function Validation() {
       threshold: reviewNote,
     });
     loadData();
+    if (!approved) {
+      setRejectionTarget(null);
+      setRejectionReason('');
+    }
     toast.success(
       approved
         ? isRestock
@@ -352,7 +376,10 @@ export function Validation() {
                                   <Button
                                     size="sm"
                                     variant="destructive"
-                                    onClick={() => handleValidation(alert, false)}
+                                    onClick={() => {
+                                      setRejectionTarget(alert);
+                                      setRejectionReason('');
+                                    }}
                                   >
                                     <XCircle className="w-3 h-3 mr-1" />
                                     Reject
@@ -376,6 +403,65 @@ export function Validation() {
           </CardContent>
         </Card>
       </div>
+
+      <Dialog
+        open={Boolean(rejectionTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRejectionTarget(null);
+            setRejectionReason('');
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Why is this data being rejected?</DialogTitle>
+            <DialogDescription>
+              Provide a reason so the Encoder knows what needs to be corrected.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="rejection-reason">
+              Rejection Reason <span className="text-red-500">*</span>
+            </Label>
+            <Textarea
+              id="rejection-reason"
+              value={rejectionReason}
+              onChange={(event) => setRejectionReason(event.target.value)}
+              placeholder="Enter the reason for rejecting this submission..."
+              rows={4}
+              autoFocus
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setRejectionTarget(null);
+                setRejectionReason('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                if (rejectionTarget) {
+                  handleValidation(
+                    rejectionTarget,
+                    false,
+                    rejectionReason,
+                  );
+                }
+              }}
+            >
+              Reject Submission
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

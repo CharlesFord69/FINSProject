@@ -405,36 +405,18 @@ export function Dashboard() {
       return;
     }
 
-    const filteredCageIds = new Set(filteredCages.map((cage) => cage.id));
-    const exportedHarvestHistory = harvestHistory.filter((record) =>
-      filteredCageIds.has(record.cageId),
-    );
     const cultureUnitRows: ExcelValue[][] = [
       [
-        'Region',
-        'Province',
-        'Municipality / City',
-        'Farm',
-        'Farm Location',
-        'Farm Area (sqm)',
-        'Established',
-        'Manager',
-        'Owner Phone',
+        'Municipal',
+        'Province/City',
+        'Farm Name',
+        'Owner',
+        "Owner's ID",
         'Culture Unit',
-        'Type',
-        'Status',
-        'Maximum Capacity (Pieces)',
-        'Current Pieces',
-        'Estimated Harvest Pieces',
-        'Utilization (%)',
-        'Length',
-        'Width',
-        'Water Type',
         'Species',
+        'Pieces',
         'Stocking Date',
-        'Expected Harvest Date',
-        'Total Harvested',
-        'Last Harvest Date',
+        'Harvest Date',
       ],
       ...filteredCages.map((cage) => {
         const farm = farms.find((item) => item.id === cage.farmId);
@@ -444,97 +426,20 @@ export function Dashboard() {
         const province = provinces.find(
           (item) => item.id === municipality?.provinceId,
         );
-        const cageHarvests = exportedHarvestHistory.filter(
-          (record) => record.cageId === cage.id,
-        );
-        const latestHarvest = [...cageHarvests].sort(
-          (a, b) =>
-            new Date(b.harvestDate).getTime() -
-            new Date(a.harvestDate).getTime(),
-        )[0];
 
         return [
-          province?.region || '',
-          province?.name || '',
           municipality?.name || '',
+          province?.name || '',
           farm?.name || '',
-          farm?.location || '',
-          farm?.area || 0,
-          farm?.established || '',
           farm?.manager || '',
-          farm?.ownerPhone || '',
+          farm?.ownerId || '',
           cage.name,
-          cage.type,
-          cage.status || '',
-          cage.capacity,
-          cage.currentPopulation || 0,
-          cage.estimatedLivestockCount || 0,
-          cage.capacity
-            ? Number(
-                (((cage.currentPopulation || 0) / cage.capacity) * 100).toFixed(
-                  2,
-                ),
-              )
-            : 0,
-          cage.dimensions?.length || 0,
-          cage.dimensions?.width || 0,
-          cage.waterType || '',
           cage.species || '',
+          cage.currentPopulation || 0,
           cage.stockingDate || '',
           cage.harvestDate || '',
-          cageHarvests.reduce(
-            (total, record) => total + record.harvestedQuantity,
-            0,
-          ),
-          latestHarvest?.harvestDate || '',
         ];
       }),
-    ];
-
-    const appliedFilterRows = (
-      Object.entries(appliedFilters) as Array<
-        [keyof DashboardFilterState, string | string[]]
-      >
-    )
-      .filter(([, value]) =>
-        Array.isArray(value) ? value.length > 0 : Boolean(value),
-      )
-      .map(([key, value]) => [
-        getAppliedLabel(key, value).split(': ')[0],
-        getAppliedLabel(key, value).split(': ').slice(1).join(': '),
-      ]);
-    const filterRows: ExcelValue[][] = [
-      ['Filter', 'Applied Value'],
-      ['Generated At', new Date().toLocaleString('en-US')],
-      ['Search', searchTerm.trim() || 'All'],
-      ...(appliedFilterRows.length > 0
-        ? appliedFilterRows
-        : [['Dashboard Filters', 'All']]),
-      ['Exported Culture Units', filteredCages.length],
-    ];
-    const harvestRows: ExcelValue[][] = [
-      [
-        'Farm',
-        'Culture Unit',
-        'Species',
-        'Water Type',
-        'Harvested Pieces',
-        'Stocking Date',
-        'Harvest Date',
-        'Recorded By',
-        'Recorded At',
-      ],
-      ...exportedHarvestHistory.map((record) => [
-        record.farmName,
-        record.cageName,
-        record.species,
-        record.waterType || '',
-        record.harvestedQuantity,
-        record.stockingDate || '',
-        record.harvestDate,
-        record.recordedBy,
-        record.timestamp,
-      ]),
     ];
 
     const workbook = `<?xml version="1.0"?>
@@ -549,9 +454,7 @@ export function Dashboard() {
       <Interior ss:Color="#DCE6F1" ss:Pattern="Solid"/>
     </Style>
   </Styles>
-  ${createExcelWorksheet('Filter Summary', filterRows)}
   ${createExcelWorksheet('Culture Units', cultureUnitRows)}
-  ${createExcelWorksheet('Harvest History', harvestRows)}
 </Workbook>`;
     const blob = new Blob([workbook], {
       type: 'application/vnd.ms-excel;charset=utf-8',

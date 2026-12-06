@@ -147,8 +147,7 @@ export function MyFarms() {
     e.preventDefault()
     e.stopPropagation()
     const sqm = farm.area
-    // Reconstruct rough width/length as square root (stored as area)
-    const side = Math.sqrt(sqm).toFixed(1)
+    const side = String(Math.sqrt(sqm))
     setEditingFarm(farm)
     setFormStep(1)
     setFormData({
@@ -259,7 +258,12 @@ export function MyFarms() {
       return
     }
 
-    const areaSqm = Math.round(parseFloat(width) * parseFloat(length))
+    const areaSqm = parseFloat(width) * parseFloat(length)
+
+    if (!Number.isFinite(areaSqm) || areaSqm <= 0) {
+      toast.error("Width and length must produce a valid area")
+      return
+    }
 
     if (formStep === 1) {
       setFormStep(2)
@@ -303,7 +307,7 @@ export function MyFarms() {
 
   const computedArea =
     formData.width && formData.length
-      ? Math.round(parseFloat(formData.width) * parseFloat(formData.length))
+      ? parseFloat(formData.width) * parseFloat(formData.length)
       : null
 
   return (
@@ -607,7 +611,7 @@ export function MyFarms() {
                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                       <p className="text-sm text-blue-900">
                         <span className="font-semibold">Total Area: </span>
-                        {computedArea.toLocaleString()} sqm
+                        {formatSquareMeters(computedArea)} sqm
                       </p>
                     </div>
                   )}
@@ -641,7 +645,9 @@ export function MyFarms() {
                     </p>
                     <p className="mt-1 text-xs text-blue-700">
                       Owner: {formData.manager} · Area:{" "}
-                      {computedArea?.toLocaleString()} sqm
+                      {computedArea === null
+                        ? "—"
+                        : formatSquareMeters(computedArea)} sqm
                     </p>
                   </div>
                   <div>
