@@ -61,19 +61,19 @@ type HarvestDetailView = 'available' | 'harvested' | 'estimated';
 
 const calculateFishAgeMonths = (
   stockingDate?: string,
-  endDate?: string,
+  endDate?: string | Date,
 ): number | null => {
   if (!stockingDate) return null;
   const start = new Date(stockingDate);
   const end = endDate ? new Date(endDate) : new Date();
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
 
-  let months =
+  let completedMonths =
     (end.getFullYear() - start.getFullYear()) * 12 +
     end.getMonth() -
     start.getMonth();
-  if (end.getDate() < start.getDate()) months -= 1;
-  return Math.max(0, months);
+  if (end.getDate() < start.getDate()) completedMonths -= 1;
+  return Math.max(0, completedMonths);
 };
 
 const escapeExcelXml = (value: ExcelValue): string =>
@@ -349,7 +349,6 @@ export function Dashboard() {
             ]),
         ].filter(Boolean) as string[],
       );
-
       const matchesSearch =
         !normalizedSearch ||
         [
@@ -392,15 +391,26 @@ export function Dashboard() {
   const monthlyHarvestRecords = React.useMemo(() => {
     const filteredCageIds = new Set(filteredCages.map((cage) => cage.id));
     const now = new Date();
+    const targetMonth = appliedFilters.month
+      ? Number(appliedFilters.month) - 1
+      : now.getMonth();
     return harvestHistory.filter((record) => {
         if (!filteredCageIds.has(record.cageId)) return false;
         const date = new Date(record.harvestDate);
+        const matchesYear =
+          appliedFilters.years.length > 0
+            ? appliedFilters.years.includes(String(date.getFullYear()))
+            : date.getFullYear() === now.getFullYear();
         return (
-          date.getMonth() === now.getMonth() &&
-          date.getFullYear() === now.getFullYear()
+          date.getMonth() === targetMonth && matchesYear
         );
       });
-  }, [filteredCages, harvestHistory]);
+  }, [
+    appliedFilters.month,
+    appliedFilters.years,
+    filteredCages,
+    harvestHistory,
+  ]);
 
   const availableForHarvestCages = React.useMemo(
     () => {
@@ -432,7 +442,11 @@ export function Dashboard() {
         return matchesMonth && matchesYear;
       });
     },
-    [appliedFilters.month, appliedFilters.years, filteredCages],
+    [
+      appliedFilters.month,
+      appliedFilters.years,
+      filteredCages,
+    ],
   );
 
   const stats = React.useMemo(() => {
@@ -466,16 +480,49 @@ export function Dashboard() {
   }, [availableForHarvestCages, filteredCages, monthlyHarvestRecords]);
 
   const harvestDetailRows = React.useMemo(() => {
+    const getActiveFishAgeReferenceDate = (cage: Cage) => {
+      const now = new Date();
+      const expectedHarvestDate = cage.harvestDate
+        ? new Date(cage.harvestDate)
+        : null;
+      const filteredYear =
+        appliedFilters.years.length === 1
+          ? Number(appliedFilters.years[0])
+          : appliedFilters.years.length > 1 &&
+              expectedHarvestDate &&
+              !Number.isNaN(expectedHarvestDate.getTime())
+            ? expectedHarvestDate.getFullYear()
+            : now.getFullYear();
+      const filteredMonth = appliedFilters.month
+        ? Number(appliedFilters.month) - 1
+        : now.getMonth();
+      const requestedDay = now.getDate();
+      const lastDayOfMonth = new Date(
+        filteredYear,
+        filteredMonth + 1,
+        0,
+      ).getDate();
+
+      return new Date(
+        filteredYear,
+        filteredMonth,
+        Math.min(requestedDay, lastDayOfMonth),
+      );
+    };
+
     const availableRows = availableForHarvestCages.map((cage) => ({
         id: `available-${cage.id}`,
         source: 'Available',
         cultureUnit: cage.name,
         fishType: cage.waterType || 'Not assigned',
         fishName: cage.species || 'Not assigned',
-        ageMonths: calculateFishAgeMonths(cage.stockingDate),
+        ageMonths: calculateFishAgeMonths(
+          cage.stockingDate,
+          getActiveFishAgeReferenceDate(cage),
+        ),
         pieces: cage.currentPopulation || 0,
       }));
-    const harvestedRows = monthlyHarvestRecords.map((record) => ({
+    const rawHarvestedRows = monthlyHarvestRecords.map((record) => ({
       id: `harvested-${record.id}`,
       source: 'Harvested',
       cultureUnit: record.cageName,
@@ -487,13 +534,62 @@ export function Dashboard() {
       ),
       pieces: record.harvestedQuantity,
     }));
+    const harvestedRows = rawHarvestedRows.reduce<typeof rawHarvestedRows>(
+      (rows, row) => {
+        const matchingRow = rows.find(
+          (item) =>
+            item.fishName.toLowerCase() === row.fishName.toLowerCase() &&
+            item.ageMonths === row.ageMonths,
+        );
+
+        if (matchingRow) {
+          matchingRow.pieces += row.pieces;
+        } else {
+          rows.push({
+            ...row,
+            id: `harvested-${row.fishName}-${row.ageMonths ?? 'unknown'}`,
+            cultureUnit: 'Combined',
+          });
+        }
+
+        return rows;
+      },
+      [],
+    );
+    const estimatedRows = [...availableRows, ...harvestedRows].reduce<
+      typeof availableRows
+    >((rows, row) => {
+      const matchingRow = rows.find(
+        (item) =>
+          item.fishName.toLowerCase() === row.fishName.toLowerCase() &&
+          item.ageMonths === row.ageMonths,
+      );
+
+      if (matchingRow) {
+        matchingRow.pieces += row.pieces;
+      } else {
+        rows.push({
+          ...row,
+          id: `estimated-${row.fishName}-${row.ageMonths ?? 'unknown'}`,
+          source: 'Estimated',
+          cultureUnit: 'Combined',
+        });
+      }
+
+      return rows;
+    }, []);
 
     return {
       available: availableRows,
       harvested: harvestedRows,
-      estimated: [...availableRows, ...harvestedRows],
+      estimated: estimatedRows,
     };
-  }, [availableForHarvestCages, monthlyHarvestRecords]);
+  }, [
+    appliedFilters.month,
+    appliedFilters.years,
+    availableForHarvestCages,
+    monthlyHarvestRecords,
+  ]);
 
   const getAppliedLabel = (
     key: keyof DashboardFilterState,
@@ -623,27 +719,101 @@ export function Dashboard() {
     );
   };
 
-  // Group cages by Owner
+  const ownerOverviewRows = React.useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLowerCase();
+    const hasCultureUnitFilters =
+      Boolean(appliedFilters.month) ||
+      appliedFilters.years.length > 0 ||
+      appliedFilters.species.length > 0;
+
+    return farms.flatMap((farm) => {
+      const municipality = municipalities.find(
+        (item) => item.id === farm.municipalityId,
+      );
+      const province = provinces.find(
+        (item) => item.id === municipality?.provinceId,
+      );
+      const matchesLocation =
+        (!appliedFilters.region ||
+          province?.region === appliedFilters.region) &&
+        (!appliedFilters.provinceId ||
+          province?.id === appliedFilters.provinceId) &&
+        (!appliedFilters.municipalityId ||
+          municipality?.id === appliedFilters.municipalityId) &&
+        (!appliedFilters.farmId || farm.id === appliedFilters.farmId);
+      if (!matchesLocation) return [];
+
+      const farmCages = filteredCages.filter((cage) => cage.farmId === farm.id);
+      if (farmCages.length > 0) {
+        return farmCages.map((cage) => ({ farm, cage }));
+      }
+
+      const matchesFarmSearch =
+        !normalizedSearch ||
+        [
+          farm.name,
+          farm.manager,
+          farm.ownerId,
+          municipality?.name,
+          province?.name,
+          province?.region,
+        ].some((value) => value?.toLowerCase().includes(normalizedSearch));
+
+      return !hasCultureUnitFilters && matchesFarmSearch
+        ? [{ farm, cage: null }]
+        : [];
+    });
+  }, [
+    appliedFilters,
+    farms,
+    filteredCages,
+    municipalities,
+    provinces,
+    searchTerm,
+  ]);
+
+  // Group culture units and empty farms by owner.
   const groupedByOwner = React.useMemo(() => {
     const groups: Record<string, { cages: Cage[]; farm: Farm }> = {};
 
-    filteredCages.forEach((cage) => {
-      const farm = farms.find(f => f.id === cage.farmId);
-      if (!farm) return;
-
+    ownerOverviewRows.forEach(({ farm, cage }) => {
       const ownerName = farm.manager;
 
       if (!groups[ownerName]) {
         groups[ownerName] = { cages: [], farm };
       }
-      groups[ownerName].cages.push(cage);
+      if (cage) groups[ownerName].cages.push(cage);
     });
 
     return groups;
-  }, [filteredCages, farms]);
+  }, [ownerOverviewRows]);
+
+  const ownerOverviewTableRows = React.useMemo(() => {
+    const rowsByOwner = new Map<string, typeof ownerOverviewRows>();
+
+    ownerOverviewRows.forEach((row) => {
+      const ownerKey = row.farm.ownerId || row.farm.manager;
+      const ownerRows = rowsByOwner.get(ownerKey) || [];
+      ownerRows.push(row);
+      rowsByOwner.set(ownerKey, ownerRows);
+    });
+
+    return [...rowsByOwner.values()].flatMap((ownerRows) =>
+      ownerRows.map((row, index) => ({
+        ...row,
+        showOwner: index === 0,
+        ownerRowSpan: ownerRows.length,
+      })),
+    );
+  }, [ownerOverviewRows]);
 
   if (currentUser?.role !== 'admin') {
-    return <Navigate to="/my-farms" replace />;
+    return (
+      <Navigate
+        to={currentUser?.role === 'validator' ? '/validation' : '/my-farms'}
+        replace
+      />
+    );
   }
 
   return (
@@ -932,7 +1102,7 @@ export function Dashboard() {
                         <th className="text-left py-3 px-4 font-semibold">
                           <Tooltip>
                             <TooltipTrigger className="flex items-center gap-1 cursor-help">
-                              # of Fingerlings <Info className="h-3 w-3 text-muted-foreground" />
+                              Pieces <Info className="h-3 w-3 text-muted-foreground" />
                             </TooltipTrigger>
                             <TooltipContent>Current live fish count stocked in this culture unit</TooltipContent>
                           </Tooltip>
@@ -949,19 +1119,23 @@ export function Dashboard() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredCages.slice(0, 10).map((cage) => {
-                        const farm = farms.find(f => f.id === cage.farmId);
-                        const ownerName = farm?.manager || 'Unknown';
-                        const ownerId = farm?.ownerId || `OID-${farm?.id.slice(0, 8)}`;
-                        const farmArea = farm?.area || 0;
+                      {ownerOverviewTableRows.map(({
+                        farm,
+                        cage,
+                        showOwner,
+                        ownerRowSpan,
+                      }) => {
+                        const ownerName = farm.manager || 'Unknown';
+                        const ownerId = farm.ownerId || `OID-${farm.id.slice(0, 8)}`;
+                        const farmArea = farm.area || 0;
                         const municipality = municipalities.find(
-                          (item) => item.id === farm?.municipalityId,
+                          (item) => item.id === farm.municipalityId,
                         );
                         const province = provinces.find(
                           (item) => item.id === municipality?.provinceId,
                         );
                         // Get species data by matching the species name
-                        const cageSpecies = cage.species;
+                        const cageSpecies = cage?.species;
                         const species = cageSpecies
                           ? fishSpecies.find(
                               (item) =>
@@ -970,14 +1144,29 @@ export function Dashboard() {
                             )
                           : null;
                         const mortalityRate = species ? species.mortalityRate / 100 : 0.15; // Default to 15% if not found
-                        const estimatedHarvest = cage.currentPopulation ? Math.round(cage.currentPopulation * (1 - mortalityRate)) : 0;
+                        const estimatedHarvest = cage?.currentPopulation ? Math.round(cage.currentPopulation * (1 - mortalityRate)) : 0;
+                        const hasCultureUnit = Boolean(cage?.name?.trim());
 
                         return (
-                          <tr key={cage.id} className="border-b hover:bg-gray-50">
-                            <td className="py-3 px-4">{ownerName}</td>
-                            <td className="py-3 px-4">
-                              <span className="text-sm text-gray-600">{ownerId}</span>
-                            </td>
+                          <tr key={cage?.id || `empty-${farm.id}`} className="border-b hover:bg-gray-50">
+                            {showOwner && (
+                              <>
+                                <td
+                                  rowSpan={ownerRowSpan}
+                                  className="border-b py-3 px-4 align-top"
+                                >
+                                  {ownerName}
+                                </td>
+                                <td
+                                  rowSpan={ownerRowSpan}
+                                  className="border-b py-3 px-4 align-top"
+                                >
+                                  <span className="text-sm text-gray-600">
+                                    {ownerId}
+                                  </span>
+                                </td>
+                              </>
+                            )}
                             <td className="py-3 px-4">
                               {municipality?.name || 'Unknown'}
                             </td>
@@ -985,18 +1174,23 @@ export function Dashboard() {
                               {province?.name || 'Unknown'}
                             </td>
                             <td className="py-3 px-4">
-                              <div>
-                                <div className="font-medium">{cage.name}</div>
-                                <div className="text-xs text-muted-foreground">{cage.location}</div>
-                              </div>
+                              {hasCultureUnit ? (
+                                <div>
+                                  <div className="font-medium">{cage?.name}</div>
+                                  <div className="text-xs text-muted-foreground">{cage?.location}</div>
+                                </div>
+                              ) : 'N/A'}
                             </td>
                             <td className="py-3 px-4">
                               {formatSquareMeters(farmArea)}
                             </td>
-                            <td className="py-3 px-4">{cage.status === 'inactive' ? 'N/A' : (cage.species || 'N/A')}</td>
-                            <td className="py-3 px-4">{cage.status === 'inactive' ? 'N/A' : (cage.currentPopulation?.toLocaleString() || 'N/A')}</td>
+                            <td className="py-3 px-4">{!hasCultureUnit || cage?.status === 'inactive' ? 'N/A' : (cage?.species || 'N/A')}</td>
+                            <td className="py-3 px-4">{!hasCultureUnit || cage?.status === 'inactive' ? 'N/A' : (cage?.currentPopulation?.toLocaleString() || 'N/A')}</td>
                             <td className="py-3 px-4">
-                              {cage.status === 'inactive' ? (
+                              {!hasCultureUnit ||
+                              cage?.status === 'inactive' ||
+                              !cage?.species ||
+                              !cage.currentPopulation ? (
                                 <div className="font-medium">N/A</div>
                               ) : (
                                 <div>
@@ -1008,17 +1202,19 @@ export function Dashboard() {
                               )}
                             </td>
                             <td className="py-3 px-4">
-                              <Badge
-                                variant={
-                                  cage.status === 'active'
-                                    ? 'default'
-                                    : cage.status === 'maintenance'
-                                    ? 'secondary'
-                                    : 'outline'
-                                }
-                              >
-                                {cage.status}
-                              </Badge>
+                              {cage ? (
+                                <Badge
+                                  variant={
+                                    cage.status === 'active'
+                                      ? 'default'
+                                      : cage.status === 'maintenance'
+                                      ? 'secondary'
+                                      : 'outline'
+                                  }
+                                >
+                                  {cage.status}
+                                </Badge>
+                              ) : 'N/A'}
                             </td>
                           </tr>
                         );

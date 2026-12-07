@@ -10,6 +10,9 @@ import { toast } from 'sonner';
 import { Eye, EyeOff } from 'lucide-react';
 import logoImage from 'figma:asset/01132dc76441486a9bb1848753657ca515e38521.png';
 
+const getLandingPath = (role: 'admin' | 'validator' | 'encoder') =>
+  role === 'admin' ? '/' : role === 'validator' ? '/validation' : '/my-farms';
+
 export function Login() {
   const navigate = useNavigate();
   const [step, setStep] = useState<'credentials' | 'twoFactor'>('credentials');
@@ -48,7 +51,7 @@ export function Login() {
     } else {
       setCurrentUser({ ...user, lastLogin: new Date().toISOString() });
       toast.success(`Welcome, ${user.username}!`);
-      navigate(user.role === 'admin' ? '/' : '/my-farms');
+      navigate(getLandingPath(user.role));
     }
   };
 
@@ -61,7 +64,7 @@ export function Login() {
         lastLogin: new Date().toISOString(),
       });
       toast.success(`Welcome, ${pendingUser.username}!`);
-      navigate(pendingUser.role === 'admin' ? '/' : '/my-farms');
+      navigate(getLandingPath(pendingUser.role));
     } else {
       toast.error('Invalid 2FA code');
     }

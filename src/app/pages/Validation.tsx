@@ -38,6 +38,7 @@ interface ValidationData extends Partial<Cage> {
   farmId?: string;
   farmName?: string;
   submittedBy?: string;
+  pieces?: number;
   previousPopulation?: number;
   newPopulation?: number;
   newStockingDate?: string;
@@ -294,6 +295,10 @@ export function Validation() {
                           : alert.threshold || 'Reviewed';
                       const isRestock =
                         alert.parameter === 'restock_validation';
+                      const submittedPopulation = isRestock
+                        ? proposedData?.newPopulation
+                        : proposedData?.pieces ??
+                          proposedData?.currentPopulation;
 
                       return (
                         <tr key={alert.id} className="border-b hover:bg-gray-50">
@@ -334,10 +339,9 @@ export function Validation() {
                             {proposedData?.species || cage?.species || '—'}
                           </td>
                           <td className="py-3 px-4">
-                            {(isRestock
-                              ? proposedData?.newPopulation
-                              : proposedData?.currentPopulation
-                            )?.toLocaleString() || '0'}
+                            {submittedPopulation === undefined
+                              ? '—'
+                              : submittedPopulation.toLocaleString()}
                           </td>
                           <td className="py-3 px-4">
                             {(isRestock

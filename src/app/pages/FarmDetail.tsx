@@ -262,6 +262,10 @@ export function FarmDetail() {
     // Auto-fill stocking date with today's date if not set
     const todayDate = new Date().toISOString().split('T')[0];
     const stockingDate = cage.stockingDate || todayDate;
+    const waterType = cage.waterType || 'freshwater';
+    const availableSpecies = loadFishSpecies()
+      .filter((species) => species.waterType === waterType)
+      .map((species) => species.name);
 
     // Calculate harvest date if species is available
     let harvestDate = cage.harvestDate || '';
@@ -270,19 +274,14 @@ export function FarmDetail() {
     }
 
     setInputFormData({
-      waterType: cage.waterType || 'freshwater',
+      waterType,
       species: cage.species || '',
       currentPopulation: cage.currentPopulation?.toString() || '',
       stockingDate: stockingDate,
       harvestDate: harvestDate,
     });
 
-    // Update fish species list based on water type
-    if (cage.waterType) {
-      const species = loadFishSpecies();
-      const filtered = species.filter(s => s.waterType === cage.waterType).map(s => s.name);
-      setFishSpeciesList(filtered);
-    }
+    setFishSpeciesList(availableSpecies);
 
     setIsInputDialogOpen(true);
   };
@@ -368,7 +367,15 @@ export function FarmDetail() {
       return;
     }
 
-    const population = parseInt(inputFormData.currentPopulation) || 0;
+    const submittedForm = new FormData(e.currentTarget);
+    const population = Number(
+      String(submittedForm.get('pieces') || '').replace(/,/g, ''),
+    );
+
+    if (!Number.isInteger(population) || population <= 0) {
+      toast.error('Please enter a valid Pieces value greater than zero');
+      return;
+    }
 
     if (population > inputCage.capacity) {
       toast.error(
@@ -412,6 +419,7 @@ export function FarmDetail() {
       parameter: 'culture_unit_validation',
       value: JSON.stringify({
         ...cageData,
+        pieces: population,
         farmId: farm?.id,
         farmName: farm?.name,
         submittedBy: currentUser.username,
@@ -1339,10 +1347,13 @@ export function FarmDetail() {
                   <Label htmlFor="input-currentPopulation">Pieces</Label>
                 <Input
                   id="input-currentPopulation"
-                  type="number"
+                  name="pieces"
+                  type="text"
+                  inputMode="numeric"
                   value={inputFormData.currentPopulation}
                     onChange={(e) => handleInputPiecesChange(e.target.value)}
                   placeholder="e.g., 40000"
+                  required
                 />
                 {inputCage && (
                   <p className="text-xs text-gray-500 mt-1">
