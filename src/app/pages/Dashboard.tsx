@@ -5,6 +5,14 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import {
   loadCages,
   getCurrentUser,
   loadFarms,
@@ -32,6 +40,7 @@ import {
   Grid,
   Info,
   Download,
+  Scale,
 } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
 import { formatSquareMeters } from '../lib/units';
@@ -42,11 +51,30 @@ const emptyFilters: DashboardFilterState = {
   provinceId: '',
   municipalityId: '',
   farmId: '',
+  month: '',
   years: [],
   species: [],
 };
 
 type ExcelValue = string | number;
+type HarvestDetailView = 'available' | 'harvested' | 'estimated';
+
+const calculateFishAgeMonths = (
+  stockingDate?: string,
+  endDate?: string,
+): number | null => {
+  if (!stockingDate) return null;
+  const start = new Date(stockingDate);
+  const end = endDate ? new Date(endDate) : new Date();
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
+
+  let months =
+    (end.getFullYear() - start.getFullYear()) * 12 +
+    end.getMonth() -
+    start.getMonth();
+  if (end.getDate() < start.getDate()) months -= 1;
+  return Math.max(0, months);
+};
 
 const escapeExcelXml = (value: ExcelValue): string =>
   String(value)
@@ -98,6 +126,10 @@ export function Dashboard() {
   // Navigation state
   const [selectedOwner, setSelectedOwner] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  const [isCultureUnitSummaryOpen, setIsCultureUnitSummaryOpen] =
+    useState(false);
+  const [harvestDetailView, setHarvestDetailView] =
+    useState<HarvestDetailView | null>(null);
 
   useEffect(() => {
     const currentUser = getCurrentUser();
@@ -164,6 +196,12 @@ export function Dashboard() {
     if (!value) return null;
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? null : String(date.getFullYear());
+  };
+
+  const getMonth = (value?: string) => {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : String(date.getMonth() + 1);
   };
 
   const locationOptions = React.useMemo(() => {
@@ -299,6 +337,18 @@ export function Dashboard() {
             ]),
         ].filter(Boolean) as string[]
       );
+      const cageMonths = new Set(
+        [
+          getMonth(cage.stockingDate),
+          getMonth(cage.harvestDate),
+          ...harvestHistory
+            .filter((record) => record.cageId === cage.id)
+            .flatMap((record) => [
+              getMonth(record.harvestDate),
+              getMonth(record.timestamp),
+            ]),
+        ].filter(Boolean) as string[],
+      );
 
       const matchesSearch =
         !normalizedSearch ||
@@ -321,6 +371,8 @@ export function Dashboard() {
         (!appliedFilters.municipalityId ||
           municipality?.id === appliedFilters.municipalityId) &&
         (!appliedFilters.farmId || farm.id === appliedFilters.farmId) &&
+        (!appliedFilters.month ||
+          cageMonths.has(appliedFilters.month)) &&
         (appliedFilters.years.length === 0 ||
           appliedFilters.years.some((year) => cageYears.has(year))) &&
         (appliedFilters.species.length === 0 ||
@@ -337,31 +389,111 @@ export function Dashboard() {
     searchTerm,
   ]);
 
-  const stats = React.useMemo(() => {
+  const monthlyHarvestRecords = React.useMemo(() => {
     const filteredCageIds = new Set(filteredCages.map((cage) => cage.id));
     const now = new Date();
-    const totalHarvest = harvestHistory
-      .filter((record) => {
+    return harvestHistory.filter((record) => {
         if (!filteredCageIds.has(record.cageId)) return false;
         const date = new Date(record.harvestDate);
         return (
           date.getMonth() === now.getMonth() &&
           date.getFullYear() === now.getFullYear()
         );
-      })
+      });
+  }, [filteredCages, harvestHistory]);
+
+  const availableForHarvestCages = React.useMemo(
+    () => {
+      const now = new Date();
+      const targetMonth = appliedFilters.month
+        ? Number(appliedFilters.month) - 1
+        : now.getMonth();
+
+      return filteredCages.filter((cage) => {
+        if (
+          cage.status !== 'active' ||
+          !cage.harvestDate ||
+          !cage.currentPopulation
+        ) {
+          return false;
+        }
+
+        const expectedHarvestDate = new Date(cage.harvestDate);
+        if (Number.isNaN(expectedHarvestDate.getTime())) return false;
+
+        const matchesMonth = expectedHarvestDate.getMonth() === targetMonth;
+        const matchesYear =
+          appliedFilters.years.length > 0
+            ? appliedFilters.years.includes(
+                String(expectedHarvestDate.getFullYear()),
+              )
+            : expectedHarvestDate.getFullYear() === now.getFullYear();
+
+        return matchesMonth && matchesYear;
+      });
+    },
+    [appliedFilters.month, appliedFilters.years, filteredCages],
+  );
+
+  const stats = React.useMemo(() => {
+    const totalHarvest = monthlyHarvestRecords
       .reduce((sum, record) => sum + record.harvestedQuantity, 0);
+    const availableHarvest = availableForHarvestCages.reduce(
+      (sum, cage) => sum + (cage.currentPopulation || 0),
+      0,
+    );
 
     return {
       totalCages: filteredCages.length,
       activeCages: filteredCages.filter((cage) => cage.status === 'active')
         .length,
-      availableHarvest: filteredCages.reduce(
-        (sum, cage) => sum + (cage.currentPopulation || 0),
-        0
-      ),
+      totalPondCultureUnits: filteredCages.filter(
+        (cage) => cage.type === 'pond',
+      ).length,
+      totalCageCultureUnits: filteredCages.filter(
+        (cage) => cage.type === 'cage',
+      ).length,
+      totalActivePonds: filteredCages.filter(
+        (cage) => cage.type === 'pond' && cage.status === 'active',
+      ).length,
+      totalActiveCages: filteredCages.filter(
+        (cage) => cage.type === 'cage' && cage.status === 'active',
+      ).length,
+      availableHarvest,
       totalHarvest,
+      estimatedMetricTons: (availableHarvest + totalHarvest) / 1000,
     };
-  }, [filteredCages, harvestHistory]);
+  }, [availableForHarvestCages, filteredCages, monthlyHarvestRecords]);
+
+  const harvestDetailRows = React.useMemo(() => {
+    const availableRows = availableForHarvestCages.map((cage) => ({
+        id: `available-${cage.id}`,
+        source: 'Available',
+        cultureUnit: cage.name,
+        fishType: cage.waterType || 'Not assigned',
+        fishName: cage.species || 'Not assigned',
+        ageMonths: calculateFishAgeMonths(cage.stockingDate),
+        pieces: cage.currentPopulation || 0,
+      }));
+    const harvestedRows = monthlyHarvestRecords.map((record) => ({
+      id: `harvested-${record.id}`,
+      source: 'Harvested',
+      cultureUnit: record.cageName,
+      fishType: record.waterType || 'Not assigned',
+      fishName: record.species || 'Not assigned',
+      ageMonths: calculateFishAgeMonths(
+        record.stockingDate,
+        record.harvestDate,
+      ),
+      pieces: record.harvestedQuantity,
+    }));
+
+    return {
+      available: availableRows,
+      harvested: harvestedRows,
+      estimated: [...availableRows, ...harvestedRows],
+    };
+  }, [availableForHarvestCages, monthlyHarvestRecords]);
 
   const getAppliedLabel = (
     key: keyof DashboardFilterState,
@@ -372,6 +504,7 @@ export function Dashboard() {
       provinceId: 'Province',
       municipalityId: 'Municipality',
       farmId: 'Farm',
+      month: 'Month',
       years: 'Year',
       species: 'Species',
     };
@@ -381,9 +514,27 @@ export function Dashboard() {
       farmId: farms,
     };
     let displayValue = Array.isArray(value) ? value.join(', ') : value;
+    if (!Array.isArray(value) && key === 'month') {
+      displayValue =
+        [
+          'January',
+          'February',
+          'March',
+          'April',
+          'May',
+          'June',
+          'July',
+          'August',
+          'September',
+          'October',
+          'November',
+          'December',
+        ][Number(value) - 1] || value;
+    }
     if (
       !Array.isArray(value) &&
       key !== 'region' &&
+      key !== 'month' &&
       key !== 'years' &&
       key !== 'species'
     ) {
@@ -505,130 +656,184 @@ export function Dashboard() {
         </div>
       </div>
 
+      <CardContent className="pt-6">
+        <AdvancedDashboardFilter
+          searchControl={
+            <>
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Search by name, province, municipality, farm, or species..."
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleExportExcel}
+                className="shrink-0"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Export Excel
+              </Button>
+            </>
+          }
+          draft={draftFilters}
+          applied={appliedFilters}
+          regions={locationOptions.regions}
+          provinces={locationOptions.provinces}
+          municipalities={locationOptions.municipalities}
+          farms={locationOptions.farms}
+          years={availableYears}
+          species={availableSpecies}
+          onDraftChange={setDraftFilters}
+          onApply={() =>
+            setAppliedFilters({
+              ...draftFilters,
+              years: [...draftFilters.years],
+              species: [...draftFilters.species],
+            })
+          }
+          onReset={() => {
+            setDraftFilters(emptyFilters);
+            setAppliedFilters(emptyFilters);
+          }}
+          onRemove={removeAppliedFilter}
+          getAppliedLabel={getAppliedLabel}
+        />
+      </CardContent>
+
       <div className="max-w-7xl mx-auto px-4 py-8">
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <div className="flex items-center gap-1.5">
-                <CardTitle className="text-sm">Total Culture Units</CardTitle>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
-                  </TooltipTrigger>
-                  <TooltipContent side="top">
-                    Total number of cages and ponds registered across all farms
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-              <Database className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl">{stats.totalCages}</div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {stats.activeCages} active
-              </p>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <button
+            type="button"
+            onClick={() => setIsCultureUnitSummaryOpen(true)}
+            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            aria-label="View culture unit totals"
+          >
+            <Card className="h-full cursor-pointer transition-all group-hover:border-blue-300 group-hover:shadow-md">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div className="flex items-center gap-1.5">
+                  <CardTitle className="text-sm">Total Culture Units</CardTitle>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                      Click to view totals for cages, ponds, and active units
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+                <Database className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl">{stats.totalCages}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {stats.activeCages} active · View details
+                </p>
+              </CardContent>
+            </Card>
+          </button>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <div className="flex items-center gap-1.5">
-                <CardTitle className="text-sm">Available Monthly Harvest</CardTitle>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
-                  </TooltipTrigger>
-                  <TooltipContent side="top">
-                    Total live fish count across all active culture units currently ready for harvest
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-              <Fish className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl">{stats.availableHarvest.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Across all facilities
-              </p>
-            </CardContent>
-          </Card>
+          <button
+            type="button"
+            onClick={() => setHarvestDetailView('available')}
+            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+          >
+            <Card className="h-full cursor-pointer transition-all group-hover:border-blue-300 group-hover:shadow-md">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div className="flex items-center gap-1.5">
+                  <CardTitle className="text-sm">Available for Harvest in the Month</CardTitle>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                      Counts fish whose Expected Harvest Date falls within the
+                      selected month, or the current month when no month is
+                      selected
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+                <Fish className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl">{stats.availableHarvest.toLocaleString()}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Across all facilities · View details
+                </p>
+              </CardContent>
+            </Card>
+          </button>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <div className="flex items-center gap-1.5">
-                <CardTitle className="text-sm">Total Harvested of the Month</CardTitle>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
-                  </TooltipTrigger>
-                  <TooltipContent side="top">
-                    Total fish harvested this calendar month based on harvest history records
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-              <Package className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl">{stats.totalHarvest.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground mt-1">
-                From production records
-              </p>
-            </CardContent>
-          </Card>
+          <button
+            type="button"
+            onClick={() => setHarvestDetailView('harvested')}
+            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+          >
+            <Card className="h-full cursor-pointer transition-all group-hover:border-blue-300 group-hover:shadow-md">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div className="flex items-center gap-1.5">
+                  <CardTitle className="text-sm">Current Harvest Count of the Month</CardTitle>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                      Click to view fish harvested this calendar month
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+                <Package className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl">{stats.totalHarvest.toLocaleString()}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  From production records · View details
+                </p>
+              </CardContent>
+            </Card>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHarvestDetailView('estimated')}
+            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+          >
+            <Card className="h-full cursor-pointer transition-all group-hover:border-blue-300 group-hover:shadow-md">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div className="flex items-center gap-1.5">
+                  <CardTitle className="text-sm">
+                    Estimated Metric Tons by the End of the Month
+                  </CardTitle>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                      Click to view fish included in the month-end estimate
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+                <Scale className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl">
+                  {stats.estimatedMetricTons.toLocaleString(undefined, {
+                    maximumFractionDigits: 2,
+                  })}{' '}
+                  MT
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Projected by month end · View details
+                </p>
+              </CardContent>
+            </Card>
+          </button>
         </div>
-
-        {/* Search */}
-        <Card className="mb-6">
-          <CardContent className="pt-6">
-            <AdvancedDashboardFilter
-              searchControl={
-                <>
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      placeholder="Search by name, province, municipality, farm, or species..."
-                      value={searchTerm}
-                      onChange={(event) => setSearchTerm(event.target.value)}
-                      className="pl-10"
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleExportExcel}
-                    className="shrink-0"
-                  >
-                    <Download className="mr-2 h-4 w-4" />
-                    Export Excel
-                  </Button>
-                </>
-              }
-              draft={draftFilters}
-              applied={appliedFilters}
-              regions={locationOptions.regions}
-              provinces={locationOptions.provinces}
-              municipalities={locationOptions.municipalities}
-              farms={locationOptions.farms}
-              years={availableYears}
-              species={availableSpecies}
-              onDraftChange={setDraftFilters}
-              onApply={() =>
-                setAppliedFilters({
-                  ...draftFilters,
-                  years: [...draftFilters.years],
-                  species: [...draftFilters.species],
-                })
-              }
-              onReset={() => {
-                setDraftFilters(emptyFilters);
-                setAppliedFilters(emptyFilters);
-              }}
-              onRemove={removeAppliedFilter}
-              getAppliedLabel={getAppliedLabel}
-            />
-          </CardContent>
-        </Card>
 
         {/* Owners Overview */}
         <Card>
@@ -646,7 +851,7 @@ export function Dashboard() {
                     Back
                   </Button>
                 )}
-                <CardTitle>Owners Overview</CardTitle>
+                <CardTitle className="text-2xl">Owners Overview</CardTitle>
               </div>
               <div className="flex items-center gap-4">
                 {/* View Mode Toggle - only show when not viewing a specific owner */}
@@ -660,7 +865,7 @@ export function Dashboard() {
                           onClick={() => setViewMode('cards')}
                         >
                           <Grid className="h-4 w-4 mr-1" />
-                          Cards
+                          All Owners
                         </Button>
                       </TooltipTrigger>
                       <TooltipContent>Switch to card view grouped by owner</TooltipContent>
@@ -681,12 +886,7 @@ export function Dashboard() {
                   </div>
                 )}
                 {/* Navigation Label */}
-                {!selectedOwner ? (
-                  <div className="flex items-center gap-2 text-blue-600">
-                    <Home className="h-4 w-4" />
-                    <span className="font-semibold">All Owners</span>
-                  </div>
-                ) : (
+                {selectedOwner && (
                   <div className="flex items-center gap-2 text-blue-600">
                     <Home className="h-4 w-4" />
                     <span className="font-semibold">{selectedOwner}</span>
@@ -710,6 +910,8 @@ export function Dashboard() {
                       <tr className="border-b">
                         <th className="text-left py-3 px-4 font-semibold">Owner</th>
                         <th className="text-left py-3 px-4 font-semibold">Owner's ID</th>
+                        <th className="text-left py-3 px-4 font-semibold">Municipal</th>
+                        <th className="text-left py-3 px-4 font-semibold">Province</th>
                         <th className="text-left py-3 px-4 font-semibold">
                           <Tooltip>
                             <TooltipTrigger className="flex items-center gap-1 cursor-help">
@@ -743,7 +945,7 @@ export function Dashboard() {
                             <TooltipContent>Projected harvest count after applying the species mortality rate</TooltipContent>
                           </Tooltip>
                         </th>
-                        <th className="text-left py-3 px-4 font-semibold">Remarks</th>
+                        <th className="text-left py-3 px-4 font-semibold">Status</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -752,6 +954,12 @@ export function Dashboard() {
                         const ownerName = farm?.manager || 'Unknown';
                         const ownerId = farm?.ownerId || `OID-${farm?.id.slice(0, 8)}`;
                         const farmArea = farm?.area || 0;
+                        const municipality = municipalities.find(
+                          (item) => item.id === farm?.municipalityId,
+                        );
+                        const province = provinces.find(
+                          (item) => item.id === municipality?.provinceId,
+                        );
                         // Get species data by matching the species name
                         const cageSpecies = cage.species;
                         const species = cageSpecies
@@ -769,6 +977,12 @@ export function Dashboard() {
                             <td className="py-3 px-4">{ownerName}</td>
                             <td className="py-3 px-4">
                               <span className="text-sm text-gray-600">{ownerId}</span>
+                            </td>
+                            <td className="py-3 px-4">
+                              {municipality?.name || 'Unknown'}
+                            </td>
+                            <td className="py-3 px-4">
+                              {province?.name || 'Unknown'}
                             </td>
                             <td className="py-3 px-4">
                               <div>
@@ -921,6 +1135,131 @@ export function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      <Dialog
+        open={isCultureUnitSummaryOpen}
+        onOpenChange={setIsCultureUnitSummaryOpen}
+      >
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Culture Unit Details</DialogTitle>
+            <DialogDescription>
+              Summary of culture units matching the current Dashboard filters.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 gap-4 py-2 sm:grid-cols-2">
+            {[
+              {
+                label: 'Total of Pond Culture Units',
+                value: stats.totalPondCultureUnits,
+              },
+              {
+                label: 'Total of Cage Culture Units',
+                value: stats.totalCageCultureUnits,
+              },
+              {
+                label: 'Total Active Ponds',
+                value: stats.totalActivePonds,
+              },
+              {
+                label: 'Total Active Cages',
+                value: stats.totalActiveCages,
+              },
+            ].map((item) => (
+              <Card key={item.label}>
+                <CardContent className="pt-6">
+                  <p className="text-3xl font-semibold text-blue-700">
+                    {item.value}
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {item.label}
+                  </p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              onClick={() => setIsCultureUnitSummaryOpen(false)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={harvestDetailView !== null}
+        onOpenChange={(open) => {
+          if (!open) setHarvestDetailView(null);
+        }}
+      >
+        <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {harvestDetailView
+                ? {
+                    available: 'Available for Harvest Details',
+                    harvested: 'Current Harvest Count Details',
+                    estimated: 'Estimated Month-End Harvest Details',
+                  }[harvestDetailView]
+                : 'Harvest Details'}
+            </DialogTitle>
+            <DialogDescription>
+              Fish records matching the current Dashboard filters.
+            </DialogDescription>
+          </DialogHeader>
+          {harvestDetailView &&
+          harvestDetailRows[harvestDetailView].length > 0 ? (
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full">
+                <thead className="bg-slate-50">
+                  <tr className="border-b">
+                    <th className="px-4 py-3 text-left text-sm font-semibold">
+                      Type of Fish
+                    </th>
+                    <th className="px-4 py-3 text-left text-sm font-semibold">
+                      Name of Fish
+                    </th>
+                    <th className="px-4 py-3 text-left text-sm font-semibold">
+                      Age of Fish (Month)
+                    </th>
+                    <th className="px-4 py-3 text-right text-sm font-semibold">
+                      Pieces
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {harvestDetailRows[harvestDetailView].map((row) => (
+                    <tr key={row.id} className="border-b last:border-0">
+                      <td className="px-4 py-3 text-sm capitalize">
+                        {row.fishType}
+                      </td>
+                      <td className="px-4 py-3 text-sm">{row.fishName}</td>
+                      <td className="px-4 py-3 text-sm">
+                        {row.ageMonths === null ? '—' : row.ageMonths}
+                      </td>
+                      <td className="px-4 py-3 text-right text-sm">
+                        {row.pieces.toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-dashed py-12 text-center text-sm text-muted-foreground">
+              No fish details match the current filters.
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" onClick={() => setHarvestDetailView(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
