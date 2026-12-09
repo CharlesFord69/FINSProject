@@ -25,6 +25,7 @@ import {
 import { Cage, Farm, Municipality, Province, FishSpecies, HarvestHistory } from '../types';
 import {
   AdvancedDashboardFilter,
+  FIXED_DASHBOARD_REGION,
   type DashboardFilterState,
 } from '../components/AdvancedDashboardFilter';
 import {
@@ -47,7 +48,7 @@ import { formatSquareMeters } from '../lib/units';
 import { toast } from 'sonner';
 
 const emptyFilters: DashboardFilterState = {
-  region: '',
+  region: FIXED_DASHBOARD_REGION,
   provinceId: '',
   municipalityId: '',
   farmId: '',
@@ -817,12 +818,12 @@ export function Dashboard() {
   }
 
   return (
-    <div className="bg-gray-50">
+    <div className="bg-[#f8fcff]">
       {/* Header */}
-      <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white py-8 px-4">
+      <div className="bg-gradient-to-r from-[#2f7fd5] via-[#126ed0] to-[#0463ca] text-white border-b border-[#d7b75f]/60 [&_p]:text-white/85 [&_a]:text-white/90 py-8 px-4">
         <div className="max-w-7xl mx-auto">
           <h1 className="text-4xl mb-2">Dashboard</h1>
-          <p className="text-blue-100">Real-time monitoring overview</p>
+          <p className="text-brand-800">Real-time monitoring overview</p>
         </div>
       </div>
 
@@ -852,7 +853,6 @@ export function Dashboard() {
           }
           draft={draftFilters}
           applied={appliedFilters}
-          regions={locationOptions.regions}
           provinces={locationOptions.provinces}
           municipalities={locationOptions.municipalities}
           farms={locationOptions.farms}
@@ -881,10 +881,10 @@ export function Dashboard() {
           <button
             type="button"
             onClick={() => setIsCultureUnitSummaryOpen(true)}
-            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
             aria-label="View culture unit totals"
           >
-            <Card className="h-full cursor-pointer transition-all group-hover:border-blue-300 group-hover:shadow-md">
+            <Card className="h-full cursor-pointer transition-all group-hover:border-brand-300 group-hover:shadow-md">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <div className="flex items-center gap-1.5">
                   <CardTitle className="text-sm">Total Culture Units</CardTitle>
@@ -911,9 +911,9 @@ export function Dashboard() {
           <button
             type="button"
             onClick={() => setHarvestDetailView('available')}
-            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
           >
-            <Card className="h-full cursor-pointer transition-all group-hover:border-blue-300 group-hover:shadow-md">
+            <Card className="h-full cursor-pointer transition-all group-hover:border-brand-300 group-hover:shadow-md">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <div className="flex items-center gap-1.5">
                   <CardTitle className="text-sm">Available for Harvest in the Month</CardTitle>
@@ -942,9 +942,9 @@ export function Dashboard() {
           <button
             type="button"
             onClick={() => setHarvestDetailView('harvested')}
-            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
           >
-            <Card className="h-full cursor-pointer transition-all group-hover:border-blue-300 group-hover:shadow-md">
+            <Card className="h-full cursor-pointer transition-all group-hover:border-brand-300 group-hover:shadow-md">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <div className="flex items-center gap-1.5">
                   <CardTitle className="text-sm">Current Harvest Count of the Month</CardTitle>
@@ -971,9 +971,9 @@ export function Dashboard() {
           <button
             type="button"
             onClick={() => setHarvestDetailView('estimated')}
-            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
           >
-            <Card className="h-full cursor-pointer transition-all group-hover:border-blue-300 group-hover:shadow-md">
+            <Card className="h-full cursor-pointer transition-all group-hover:border-brand-300 group-hover:shadow-md">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <div className="flex items-center gap-1.5">
                   <CardTitle className="text-sm">
@@ -1057,7 +1057,7 @@ export function Dashboard() {
                 )}
                 {/* Navigation Label */}
                 {selectedOwner && (
-                  <div className="flex items-center gap-2 text-blue-600">
+                  <div className="flex items-center gap-2 text-brand-600">
                     <Home className="h-4 w-4" />
                     <span className="font-semibold">{selectedOwner}</span>
                   </div>
@@ -1148,7 +1148,7 @@ export function Dashboard() {
                         const hasCultureUnit = Boolean(cage?.name?.trim());
 
                         return (
-                          <tr key={cage?.id || `empty-${farm.id}`} className="border-b hover:bg-gray-50">
+                          <tr key={cage?.id || `empty-${farm.id}`} className="border-b hover:bg-[#f8fcff]">
                             {showOwner && (
                               <>
                                 <td
@@ -1235,11 +1235,11 @@ export function Dashboard() {
                     return (
                       <div
                         key={ownerName}
-                        className="border-2 border-blue-500 rounded-lg p-4 hover:shadow-lg transition-shadow cursor-pointer"
+                        className="border-2 border-brand-500 rounded-lg p-4 hover:shadow-lg transition-shadow cursor-pointer"
                         onClick={() => handleOwnerClick(ownerName)}
                       >
                         <div className="flex items-center justify-between mb-3">
-                          <h3 className="text-lg font-semibold text-blue-900">{ownerName}</h3>
+                          <h3 className="text-lg font-semibold text-brand-900">{ownerName}</h3>
                           <ChevronRight className="h-5 w-5 text-gray-400" />
                         </div>
                         <p className="text-sm text-muted-foreground">
@@ -1294,7 +1294,7 @@ export function Dashboard() {
                         </Card>
                         <Card>
                           <CardContent className="pt-6">
-                            <div className="text-2xl font-bold text-red-600">{inactiveUnits}</div>
+                            <div className="text-2xl font-bold text-rose-600">{inactiveUnits}</div>
                             <p className="text-sm text-muted-foreground">Inactive Units</p>
                           </CardContent>
                         </Card>
@@ -1315,7 +1315,7 @@ export function Dashboard() {
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {Object.entries(speciesCount).map(([species, count]) => (
                               <div key={species} className="border rounded-lg p-4">
-                                <h4 className="font-semibold text-blue-900">{species}</h4>
+                                <h4 className="font-semibold text-brand-900">{species}</h4>
                                 <p className="text-2xl font-bold mt-2">{count.toLocaleString()}</p>
                                 <p className="text-sm text-muted-foreground">Total Fingerlings</p>
                               </div>
@@ -1364,7 +1364,7 @@ export function Dashboard() {
             ].map((item) => (
               <Card key={item.label}>
                 <CardContent className="pt-6">
-                  <p className="text-3xl font-semibold text-blue-700">
+                  <p className="text-3xl font-semibold text-brand-700">
                     {item.value}
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">

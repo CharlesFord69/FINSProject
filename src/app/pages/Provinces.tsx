@@ -18,11 +18,11 @@ export function Provinces() {
   }
 
   return (
-    <div className="bg-gray-50">
-      <div className="bg-blue-600 text-white py-8 px-4">
+    <div className="bg-[#f8fcff]">
+      <div className="bg-gradient-to-r from-[#2f7fd5] via-[#126ed0] to-[#0463ca] text-white border-b border-[#d7b75f]/60 [&_p]:text-white/85 [&_a]:text-white/90 py-8 px-4">
         <div className="max-w-7xl mx-auto">
           <h1 className="text-4xl mb-2">Farms by Province</h1>
-          <p className="text-blue-100">Select a province to view municipalities</p>
+          <p className="text-brand-800">Select a province to view municipalities</p>
         </div>
       </div>
 
@@ -37,7 +37,7 @@ export function Provinces() {
                   <CardHeader>
                     <CardTitle className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <MapPin className="h-5 w-5 text-blue-500" />
+                        <MapPin className="h-5 w-5 text-brand-500" />
                         {province.name}
                       </div>
                       <ChevronRight className="h-5 w-5 text-gray-400" />

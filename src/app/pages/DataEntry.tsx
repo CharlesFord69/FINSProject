@@ -207,12 +207,12 @@ export function DataEntry() {
 
   return (
     <>
-      <div className="min-h-screen bg-gray-50">
-        <div className="bg-blue-600 text-white py-6 px-4">
+      <div className="min-h-screen bg-[#f8fcff]">
+        <div className="bg-gradient-to-r from-[#2f7fd5] via-[#126ed0] to-[#0463ca] text-white border-b border-[#d7b75f]/60 [&_p]:text-white/85 [&_a]:text-white/90 py-6 px-4">
           <div className="max-w-3xl mx-auto">
             <Link
               to="/"
-              className="inline-flex items-center gap-2 text-blue-100 hover:text-white mb-4"
+              className="inline-flex items-center gap-2 text-brand-800 hover:text-brand-950 mb-4"
             >
               <ArrowLeft className="w-4 h-4" />
               Back to Dashboard

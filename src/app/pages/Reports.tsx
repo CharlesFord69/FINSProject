@@ -159,11 +159,11 @@ export function Reports() {
   const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6'];
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-blue-600 text-white py-8 px-4">
+    <div className="min-h-screen bg-[#f8fcff]">
+      <div className="bg-gradient-to-r from-[#2f7fd5] via-[#126ed0] to-[#0463ca] text-white border-b border-[#d7b75f]/60 [&_p]:text-white/85 [&_a]:text-white/90 py-8 px-4">
         <div className="max-w-7xl mx-auto">
           <h1 className="text-4xl mb-2">Reports & Analytics</h1>
-          <p className="text-blue-100">Generate comprehensive reports and insights</p>
+          <p className="text-brand-800">Generate comprehensive reports and insights</p>
         </div>
       </div>
 
@@ -293,7 +293,7 @@ export function Reports() {
                           <div className="w-full bg-gray-200 rounded-full h-2">
                             <div
                               className={`h-2 rounded-full ${
-                                utilization > 90 ? 'bg-red-500' : utilization > 75 ? 'bg-yellow-500' : 'bg-green-500'
+                                utilization > 90 ? 'bg-rose-500' : utilization > 75 ? 'bg-yellow-500' : 'bg-green-500'
                               }`}
                               style={{ width: `${cage.status === 'inactive' ? 0 : Math.min(utilization, 100)}%` }}
                             />
@@ -370,7 +370,7 @@ export function Reports() {
                 <CardContent>
                   <div className="space-y-3">
                     {productionData.map((p, index) => (
-                      <div key={index} className="p-4 bg-gray-50 rounded-lg">
+                      <div key={index} className="p-4 bg-[#f8fcff] rounded-lg">
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                           <div>
                             <span className="text-gray-600">Date:</span> {p.date}
@@ -434,18 +434,18 @@ export function Reports() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  <div className="p-4 bg-blue-50 rounded-lg">
+                  <div className="p-4 bg-brand-50 rounded-lg">
                     <div className="flex items-center gap-3">
-                      <Activity className="w-8 h-8 text-blue-600" />
+                      <Activity className="w-8 h-8 text-brand-600" />
                       <div>
                         <p className="text-sm text-gray-600">Total Observations</p>
                         <p className="text-2xl">{healthData.totalObservations}</p>
                       </div>
                     </div>
                   </div>
-                  <div className="p-4 bg-red-50 rounded-lg">
+                  <div className="p-4 bg-rose-50 rounded-lg">
                     <div className="flex items-center gap-3">
-                      <TrendingUp className="w-8 h-8 text-red-600" />
+                      <TrendingUp className="w-8 h-8 text-rose-600" />
                       <div>
                         <p className="text-sm text-gray-600">Total Mortality</p>
                         <p className="text-2xl">{healthData.totalMortality}</p>

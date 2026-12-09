@@ -43,7 +43,7 @@ export function PinConfirmDialog({
       <DialogContent className="max-w-sm" onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Lock className="h-5 w-5 text-blue-600" />
+            <Lock className="h-5 w-5 text-brand-600" />
             Farm PIN Required
           </DialogTitle>
           <DialogDescription>
@@ -53,7 +53,7 @@ export function PinConfirmDialog({
 
         <div className="space-y-3 py-2">
           {!hasPinConfigured ? (
-            <div className="rounded-lg bg-red-50 border border-red-300 p-4 text-sm text-red-800 space-y-1">
+            <div className="rounded-lg bg-rose-50 border border-rose-300 p-4 text-sm text-rose-800 space-y-1">
               <p className="font-semibold flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4" /> No PIN Configured
               </p>
@@ -78,11 +78,11 @@ export function PinConfirmDialog({
                     setError(false);
                   }}
                   onKeyDown={(e) => { if (e.key === "Enter") handleVerify(); }}
-                  className={error ? "border-red-500 focus-visible:ring-red-500" : ""}
+                  className={error ? "border-rose-500 focus-visible:ring-rose-500" : ""}
                   autoFocus
                 />
                 {error && (
-                  <p className="flex items-center gap-1 text-xs text-red-600">
+                  <p className="flex items-center gap-1 text-xs text-rose-600">
                     <XCircle className="h-3 w-3" /> Incorrect PIN. Please try again.
                   </p>
                 )}

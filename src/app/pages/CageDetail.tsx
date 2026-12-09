@@ -230,7 +230,7 @@ export function CageDetail() {
 
   if (!cage) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-[#f8fcff] flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-500 mb-4">Culture unit not found</p>
           <Link to={getCurrentUser()?.role === 'admin' ? '/farms' : '/my-farms'}>
@@ -245,17 +245,17 @@ export function CageDetail() {
 
   return (
     <>
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-blue-600 text-white py-6 px-4">
+    <div className="min-h-screen bg-[#f8fcff]">
+      <div className="bg-gradient-to-r from-[#2f7fd5] via-[#126ed0] to-[#0463ca] text-white border-b border-[#d7b75f]/60 [&_p]:text-white/85 [&_a]:text-white/90 py-6 px-4">
         <div className="max-w-7xl mx-auto">
-          <Link to={`/farms/farm/${cage.farmId}`} className="inline-flex items-center gap-2 text-blue-100 hover:text-white mb-4">
+          <Link to={`/farms/farm/${cage.farmId}`} className="inline-flex items-center gap-2 text-brand-800 hover:text-brand-950 mb-4">
             <ArrowLeft className="w-4 h-4" />
             Back to Farm
           </Link>
           <div className="flex items-start justify-between">
             <div>
               <h1 className="text-3xl mb-2">{cage.name}</h1>
-              <p className="text-blue-100">{cage.status === 'inactive' ? 'N/A' : (cage.species || 'Not assigned')}</p>
+              <p className="text-brand-800">{cage.status === 'inactive' ? 'N/A' : (cage.species || 'Not assigned')}</p>
             </div>
             <div className="flex gap-2 items-center">
               <Badge variant={cage.status === 'active' ? 'default' : 'secondary'} className="text-lg">
@@ -332,7 +332,7 @@ export function CageDetail() {
                   <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
                     <div
                       className={`h-2 rounded-full ${
-                        utilizationRate > 90 ? 'bg-red-500' : utilizationRate > 75 ? 'bg-yellow-500' : 'bg-green-500'
+                        utilizationRate > 90 ? 'bg-rose-500' : utilizationRate > 75 ? 'bg-yellow-500' : 'bg-green-500'
                       }`}
                       style={{ width: `${Math.min(utilizationRate, 100)}%` }}
                     />
@@ -391,7 +391,7 @@ export function CageDetail() {
             {restockHistory.length > 0 ? (
               <div className="space-y-4">
                 {restockHistory.map((history) => (
-                  <div key={history.id} className="p-4 bg-gray-50 rounded-lg border-l-4 border-blue-500">
+                  <div key={history.id} className="p-4 bg-[#f8fcff] rounded-lg border-l-4 border-brand-500">
                     <div className="flex items-center justify-between mb-2">
                       <p className="text-sm text-gray-500">
                         {new Date(history.timestamp).toLocaleString('en-US')} - {history.recordedBy}
@@ -455,7 +455,7 @@ export function CageDetail() {
             <div className="grid gap-4 py-4">
               <div>
                 <Label htmlFor="reason">
-                  Reason for Restock <span className="text-red-500">*</span>
+                  Reason for Restock <span className="text-rose-500">*</span>
                 </Label>
                 <Select
                   value={restockForm.reason}
@@ -489,7 +489,7 @@ export function CageDetail() {
 
               <div>
                 <Label htmlFor="restockSpecies">
-                  Species <span className="text-red-500">*</span>
+                  Species <span className="text-rose-500">*</span>
                 </Label>
                 <Select
                   value={restockForm.speciesId}
@@ -510,7 +510,7 @@ export function CageDetail() {
 
               <div>
                 <Label htmlFor="newPopulation">
-                  New Population Count <span className="text-red-500">*</span>
+                  New Population Count <span className="text-rose-500">*</span>
                 </Label>
                 <Input
                   id="newPopulation"
@@ -526,7 +526,7 @@ export function CageDetail() {
 
               <div>
                 <Label htmlFor="newStockingDate">
-                  New Stocking Date <span className="text-red-500">*</span>
+                  New Stocking Date <span className="text-rose-500">*</span>
                 </Label>
                 <DatePicker
                   value={restockForm.newStockingDate}
@@ -544,7 +544,7 @@ export function CageDetail() {
                   onChange={() => {}}
                   placeholder="Auto-calculated"
                   disabled
-                  className="bg-gray-50"
+                  className="bg-[#f8fcff]"
                 />
                 <p className="mt-1 text-xs text-gray-500">
                   Based on the species maximum growth period

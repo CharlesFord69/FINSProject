@@ -160,11 +160,11 @@ export function FishManagement() {
   const getWaterTypeColor = (waterType: string) => {
     switch (waterType) {
       case 'brackish':
-        return 'bg-blue-500';
+        return 'bg-brand-500';
       case 'freshwater':
         return 'bg-green-500';
       default:
-        return 'bg-gray-500';
+        return 'bg-[#f8fcff]0';
     }
   };
 
@@ -173,20 +173,20 @@ export function FishManagement() {
   }
 
   return (
-    <div className="bg-gray-50">
-      <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white py-8 px-4">
+    <div className="bg-[#f8fcff]">
+      <div className="bg-gradient-to-r from-[#2f7fd5] via-[#126ed0] to-[#0463ca] text-white border-b border-[#d7b75f]/60 [&_p]:text-white/85 [&_a]:text-white/90 py-8 px-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div>
             <div className="flex items-center gap-3 mb-2">
               <Fish className="h-10 w-10" />
               <h1 className="text-4xl">Fish Species Management</h1>
             </div>
-            <p className="text-blue-100">Manage fish species database for your aquaculture system</p>
+            <p className="text-brand-800">Manage fish species database for your aquaculture system</p>
           </div>
           <Button
             onClick={() => handleOpenDialog()}
             size="lg"
-            className="bg-white text-blue-600 hover:bg-blue-50"
+            className="border border-[#c6a448] bg-[#e8c66a] text-[#3f3212] shadow-sm hover:bg-[#dfb94f]"
           >
             <Plus className="h-5 w-5 mr-2" />
             Add Species
@@ -247,7 +247,7 @@ export function FishManagement() {
                       variant="ghost"
                       onClick={() => handleDelete(spec.id, spec.name)}
                     >
-                      <Trash2 className="h-4 w-4 text-red-500" />
+                      <Trash2 className="h-4 w-4 text-rose-500" />
                     </Button>
                   </div>
                 </div>
@@ -320,7 +320,7 @@ export function FishManagement() {
             <div className="grid gap-4 py-4">
               <div>
                 <Label htmlFor="name">
-                  Name <span className="text-red-500">*</span>
+                  Name <span className="text-rose-500">*</span>
                 </Label>
                 <Input
                   id="name"
@@ -334,7 +334,7 @@ export function FishManagement() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="waterType">
-                    Water Type <span className="text-red-500">*</span>
+                    Water Type <span className="text-rose-500">*</span>
                   </Label>
                   <Select
                     value={formData.waterType}
@@ -354,7 +354,7 @@ export function FishManagement() {
 
                 <div>
                   <Label htmlFor="mortalityRate">
-                    Mortality Rate (%) <span className="text-red-500">*</span>
+                    Mortality Rate (%) <span className="text-rose-500">*</span>
                   </Label>
                   <Input
                     id="mortalityRate"
@@ -370,7 +370,7 @@ export function FishManagement() {
 
               <div>
                 <Label htmlFor="maxGrowth">
-                  Max Growth (months) <span className="text-red-500">*</span>
+                  Max Growth (months) <span className="text-rose-500">*</span>
                 </Label>
                 <Select
                   value={formData.maxGrowth}

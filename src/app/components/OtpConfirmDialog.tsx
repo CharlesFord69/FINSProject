@@ -87,7 +87,7 @@ export function OtpConfirmDialog({
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <MessageSquare className="h-5 w-5 text-blue-600" />
+            <MessageSquare className="h-5 w-5 text-brand-600" />
             Owner Confirmation Required
           </DialogTitle>
           <DialogDescription>
@@ -98,16 +98,16 @@ export function OtpConfirmDialog({
         </DialogHeader>
 
         <div className="space-y-3 py-2">
-          <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-800">
+          <div className="rounded-lg bg-brand-50 border border-brand-200 p-3 text-sm text-brand-800">
             <p className="font-medium">{dataType} request for:</p>
-            <p className="text-blue-700">{farmName}</p>
-            <p className="mt-1 text-xs text-blue-600">
+            <p className="text-brand-700">{farmName}</p>
+            <p className="mt-1 text-xs text-brand-600">
               Ask the farm owner to check their SMS and share the code with you
               to confirm the data is correct.
             </p>
             <p
               className={`mt-2 text-xs font-medium ${
-                expired ? "text-red-600" : "text-blue-700"
+                expired ? "text-rose-600" : "text-brand-700"
               }`}
             >
               {expired ? "Code expired" : `Code expires in ${remainingLabel}`}
@@ -128,11 +128,11 @@ export function OtpConfirmDialog({
                 if (e.key === "Enter") handleVerify()
               }}
               className={
-                error ? "border-red-500 focus-visible:ring-red-500" : ""
+                error ? "border-rose-500 focus-visible:ring-rose-500" : ""
               }
             />
             {error && (
-              <p className="flex items-center gap-1 text-xs text-red-600">
+              <p className="flex items-center gap-1 text-xs text-rose-600">
                 <XCircle className="h-3 w-3" /> {error}
               </p>
             )}

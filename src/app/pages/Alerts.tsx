@@ -166,11 +166,11 @@ export function Alerts() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-blue-600 text-white py-8 px-4">
+    <div className="min-h-screen bg-[#f8fcff]">
+      <div className="bg-gradient-to-r from-[#2f7fd5] via-[#126ed0] to-[#0463ca] text-white border-b border-[#d7b75f]/60 [&_p]:text-white/85 [&_a]:text-white/90 py-8 px-4">
         <div className="max-w-7xl mx-auto">
           <h1 className="text-4xl mb-2">Alert Management</h1>
-          <p className="text-blue-100">Monitor and manage system alerts</p>
+          <p className="text-brand-800">Monitor and manage system alerts</p>
         </div>
       </div>
 
@@ -288,9 +288,9 @@ export function Alerts() {
                       return (
                         <tr
                           key={alert.id}
-                          className={`border-b hover:bg-gray-50 ${
+                          className={`border-b hover:bg-[#f8fcff] ${
                             alert.severity === 'critical'
-                              ? 'bg-red-50'
+                              ? 'bg-rose-50'
                               : alert.severity === 'high'
                               ? 'bg-orange-50'
                               : ''
@@ -308,7 +308,7 @@ export function Alerts() {
                           </td>
                           <td className="py-3 px-4">
                             {alert.id.startsWith('calamity-') ? (
-                              <span className="text-red-600 font-medium">{farm?.calamityStatus?.calamityType || 'Unknown'}</span>
+                              <span className="text-rose-600 font-medium">{farm?.calamityStatus?.calamityType || 'Unknown'}</span>
                             ) : (
                               <span className="text-gray-400">—</span>
                             )}
@@ -320,7 +320,7 @@ export function Alerts() {
                           <td className="py-3 px-4">{fingerlings.toLocaleString()}</td>
                           <td className="py-3 px-4">
                             {priceDamage > 0 ? (
-                              <span className="font-medium text-red-600">₱{priceDamage.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                              <span className="font-medium text-rose-600">₱{priceDamage.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                             ) : (
                               <span className="text-gray-400">—</span>
                             )}

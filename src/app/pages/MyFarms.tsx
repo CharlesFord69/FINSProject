@@ -311,18 +311,18 @@ export function MyFarms() {
       : null
 
   return (
-    <div className="bg-gray-50 min-h-screen">
-      <div className="bg-blue-600 text-white py-8 px-4">
+    <div className="bg-[#f8fcff] min-h-screen">
+      <div className="bg-gradient-to-r from-[#2f7fd5] via-[#126ed0] to-[#0463ca] text-white border-b border-[#d7b75f]/60 [&_p]:text-white/85 [&_a]:text-white/90 py-8 px-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div>
             <h1 className="text-4xl mb-2">My Farms</h1>
-            <p className="text-blue-100">Farms assigned to you</p>
+            <p className="text-brand-800">Farms assigned to you</p>
           </div>
           {getCurrentUser()?.role === "encoder" && (
             <Button
               onClick={openAdd}
               size="lg"
-              className="bg-white text-blue-600 hover:bg-blue-50"
+              className="border border-[#c6a448] bg-[#e8c66a] text-[#3f3212] shadow-sm hover:bg-[#dfb94f]"
             >
               <Plus className="h-5 w-5 mr-2" />
               Add Farm
@@ -344,7 +344,7 @@ export function MyFarms() {
                   <Link to={`/farms/farm/${farm.id}`}>
                     <Card
                       className={`hover:shadow-lg transition-shadow cursor-pointer h-full ${
-                        isCalamity && !resolution ? "border-red-300" : ""
+                        isCalamity && !resolution ? "border-rose-300" : ""
                       }`}
                     >
                       <CardHeader>
@@ -361,8 +361,8 @@ export function MyFarms() {
                                 <AlertCircle
                                   className={`h-4 w-4 ${
                                     resolution === "restocked"
-                                      ? "text-blue-500"
-                                      : "text-red-500"
+                                      ? "text-brand-500"
+                                      : "text-rose-500"
                                   }`}
                                 />
                               ))}
@@ -475,21 +475,21 @@ export function MyFarms() {
               <div
                 className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${
                   formStep === 1
-                    ? "bg-blue-600 text-white"
-                    : "bg-blue-100 text-blue-700"
+                    ? "bg-brand-600 text-white"
+                    : "bg-brand-100 text-brand-700"
                 }`}
               >
                 1
               </div>
               <div
                 className={`h-0.5 flex-1 ${
-                  formStep === 2 ? "bg-blue-600" : "bg-slate-200"
+                  formStep === 2 ? "bg-brand-600" : "bg-slate-200"
                 }`}
               />
               <div
                 className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${
                   formStep === 2
-                    ? "bg-blue-600 text-white"
+                    ? "bg-brand-600 text-white"
                     : "bg-slate-100 text-slate-500"
                 }`}
               >
@@ -501,7 +501,7 @@ export function MyFarms() {
                 <>
                   <div>
                     <Label htmlFor="mun">
-                      Municipality <span className="text-red-500">*</span>
+                      Municipality <span className="text-rose-500">*</span>
                     </Label>
                     <Select
                       value={formData.municipalityId}
@@ -542,7 +542,7 @@ export function MyFarms() {
 
                   <div>
                     <Label htmlFor="fname">
-                      Farm Name <span className="text-red-500">*</span>
+                      Farm Name <span className="text-rose-500">*</span>
                     </Label>
                     <Input
                       id="fname"
@@ -557,7 +557,7 @@ export function MyFarms() {
 
                   <div>
                     <Label htmlFor="location">
-                      Location <span className="text-red-500">*</span>
+                      Location <span className="text-rose-500">*</span>
                     </Label>
                     <Input
                       id="location"
@@ -573,7 +573,7 @@ export function MyFarms() {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label htmlFor="width">
-                        Width (m) <span className="text-red-500">*</span>
+                        Width (m) <span className="text-rose-500">*</span>
                       </Label>
                       <Input
                         id="width"
@@ -590,7 +590,7 @@ export function MyFarms() {
                     </div>
                     <div>
                       <Label htmlFor="length">
-                        Length (m) <span className="text-red-500">*</span>
+                        Length (m) <span className="text-rose-500">*</span>
                       </Label>
                       <Input
                         id="length"
@@ -608,8 +608,8 @@ export function MyFarms() {
                   </div>
 
                   {computedArea !== null && !isNaN(computedArea) && (
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                      <p className="text-sm text-blue-900">
+                    <div className="bg-brand-50 border border-brand-200 rounded-lg p-3">
+                      <p className="text-sm text-brand-900">
                         <span className="font-semibold">Total Area: </span>
                         {formatSquareMeters(computedArea)} sqm
                       </p>
@@ -618,7 +618,7 @@ export function MyFarms() {
 
                   <div>
                     <Label htmlFor="manager">
-                      Owner <span className="text-red-500">*</span>
+                      Owner <span className="text-rose-500">*</span>
                     </Label>
                     <Input
                       id="manager"
@@ -635,15 +635,15 @@ export function MyFarms() {
 
               {formStep === 2 && (
                 <>
-                  <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
-                    <p className="text-sm font-semibold text-blue-950">
+                  <div className="rounded-lg border border-brand-200 bg-brand-50 p-3">
+                    <p className="text-sm font-semibold text-brand-950">
                       {formData.name}
                     </p>
-                    <p className="mt-1 text-xs text-blue-800">
+                    <p className="mt-1 text-xs text-brand-800">
                       {getProvinceName(formData.municipalityId)}
                       {formData.location ? ` · ${formData.location}` : ""}
                     </p>
-                    <p className="mt-1 text-xs text-blue-700">
+                    <p className="mt-1 text-xs text-brand-700">
                       Owner: {formData.manager} · Area:{" "}
                       {computedArea === null
                         ? "—"
@@ -758,7 +758,7 @@ export function MyFarms() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
-              className="bg-red-600 hover:bg-red-700"
+              className="bg-rose-600 hover:bg-rose-700"
             >
               Delete
             </AlertDialogAction>

@@ -2,43 +2,43 @@
 
 :root {
   --font-size: 16px;
-  --background: #ffffff;
-  --foreground: oklch(0.145 0 0);
+  --background: #f8fcff;
+  --foreground: #102a3a;
   --card: #ffffff;
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: #2563eb;
-  --primary-foreground: #ffffff;
+  --card-foreground: #102a3a;
+  --popover: #ffffff;
+  --popover-foreground: #102a3a;
+  --primary: #e8c66a;
+  --primary-foreground: #3f3212;
   --secondary: #dbeafe;
-  --secondary-foreground: #1e40af;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --secondary-foreground: #063f78;
+  --muted: #eff6ff;
+  --muted-foreground: #5b7180;
   --accent: #eff6ff;
-  --accent-foreground: #1e40af;
-  --destructive: #d4183d;
+  --accent-foreground: #034b98;
+  --destructive: #dc3545;
   --destructive-foreground: #ffffff;
-  --border: rgba(0, 0, 0, 0.1);
+  --border: #d5e5f7;
   --input: transparent;
-  --input-background: #f8fafc;
-  --switch-background: #cbd5e1;
+  --input-background: #f8fcff;
+  --switch-background: #bdd5ef;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: #3b82f6;
-  --chart-1: #3b82f6;
-  --chart-2: #60a5fa;
+  --ring: #0463ca;
+  --chart-1: #0463ca;
+  --chart-2: #2f7fd5;
   --chart-3: #93c5fd;
-  --chart-4: #06b6d4;
-  --chart-5: #0ea5e9;
-  --radius: 0.625rem;
-  --sidebar: #f8fafc;
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #2563eb;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eff6ff;
-  --sidebar-accent-foreground: #1e40af;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #3b82f6;
+  --chart-4: #063f78;
+  --chart-5: #dc3545;
+  --radius: 0.75rem;
+  --sidebar: #f8fcff;
+  --sidebar-foreground: #102a3a;
+  --sidebar-primary: #e8c66a;
+  --sidebar-primary-foreground: #3f3212;
+  --sidebar-accent: #dbeafe;
+  --sidebar-accent-foreground: #063f78;
+  --sidebar-border: #d5e5f7;
+  --sidebar-ring: #0463ca;
 }
 
 .dark {
@@ -79,6 +79,17 @@
 }
 
 @theme inline {
+  --color-brand-50: #eff6ff;
+  --color-brand-100: #dbeafe;
+  --color-brand-200: #bfdbfe;
+  --color-brand-300: #93c5fd;
+  --color-brand-400: #60a5fa;
+  --color-brand-500: #0463ca;
+  --color-brand-600: #0359b6;
+  --color-brand-700: #034b98;
+  --color-brand-800: #063f78;
+  --color-brand-900: #0a3761;
+  --color-brand-950: #062440;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -126,6 +137,11 @@
 
   body {
     @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(circle at 8% 0%, rgb(4 99 202 / 0.12), transparent 28rem),
+      radial-gradient(circle at 96% 8%, rgb(232 198 106 / 0.12), transparent 20rem),
+      linear-gradient(180deg, #ffffff 0%, #f8fcff 22rem);
+    background-attachment: fixed;
   }
 
   /**

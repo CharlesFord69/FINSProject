@@ -327,12 +327,12 @@ export function PondsCagesManagement() {
   }, [filteredCages, farms, fishSpecies]);
 
   return (
-    <div className="bg-gray-50 min-h-screen">
+    <div className="bg-[#f8fcff] min-h-screen">
       {/* Header */}
-      <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white py-8 px-4">
+      <div className="bg-gradient-to-r from-[#2f7fd5] via-[#126ed0] to-[#0463ca] text-white border-b border-[#d7b75f]/60 [&_p]:text-white/85 [&_a]:text-white/90 py-8 px-4">
         <div className="max-w-7xl mx-auto">
           <h1 className="text-4xl mb-2">Ponds/Cages Management</h1>
-          <p className="text-blue-100">Manage all cages and ponds across facilities</p>
+          <p className="text-brand-800">Manage all cages and ponds across facilities</p>
         </div>
       </div>
 
@@ -394,12 +394,12 @@ export function PondsCagesManagement() {
                 )}
                 {/* Navigation Label */}
                 {!selectedOwner ? (
-                  <div className="flex items-center gap-2 text-blue-600">
+                  <div className="flex items-center gap-2 text-brand-600">
                     <Home className="h-4 w-4" />
                     <span className="font-semibold">All Owners</span>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 text-blue-600">
+                  <div className="flex items-center gap-2 text-brand-600">
                     <Home className="h-4 w-4" />
                     <span className="font-semibold">{selectedOwner}</span>
                   </div>
@@ -445,7 +445,7 @@ export function PondsCagesManagement() {
                         const estimatedHarvest = cage.currentPopulation ? Math.round(cage.currentPopulation * (1 - mortalityRate)) : 0;
 
                         return (
-                          <tr key={cage.id} className="border-b hover:bg-gray-50">
+                          <tr key={cage.id} className="border-b hover:bg-[#f8fcff]">
                             <td className="py-3 px-4">{ownerName}</td>
                             <td className="py-3 px-4">
                               <span className="text-sm text-gray-600">{ownerId}</span>
@@ -507,7 +507,7 @@ export function PondsCagesManagement() {
                                     <Button
                                       variant="outline"
                                       size="sm"
-                                      className="text-red-600 hover:text-red-700"
+                                      className="text-rose-600 hover:text-rose-700"
                                       onClick={() => handleDelete(cage.id)}
                                     >
                                       <Trash2 className="h-3 w-3" />
@@ -535,11 +535,11 @@ export function PondsCagesManagement() {
                     return (
                       <div
                         key={ownerName}
-                        className="border-2 border-blue-500 rounded-lg p-4 hover:shadow-lg transition-shadow cursor-pointer"
+                        className="border-2 border-brand-500 rounded-lg p-4 hover:shadow-lg transition-shadow cursor-pointer"
                         onClick={() => handleOwnerClick(ownerName)}
                       >
                         <div className="flex items-center justify-between mb-3">
-                          <h3 className="text-lg font-semibold text-blue-900">{ownerName}</h3>
+                          <h3 className="text-lg font-semibold text-brand-900">{ownerName}</h3>
                           <ChevronRight className="h-5 w-5 text-gray-400" />
                         </div>
                         <p className="text-sm text-muted-foreground">
@@ -594,7 +594,7 @@ export function PondsCagesManagement() {
                         </Card>
                         <Card>
                           <CardContent className="pt-6">
-                            <div className="text-2xl font-bold text-red-600">{inactiveUnits}</div>
+                            <div className="text-2xl font-bold text-rose-600">{inactiveUnits}</div>
                             <p className="text-sm text-muted-foreground">Inactive Units</p>
                           </CardContent>
                         </Card>
@@ -615,7 +615,7 @@ export function PondsCagesManagement() {
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {Object.entries(speciesCount).map(([species, count]) => (
                               <div key={species} className="border rounded-lg p-4">
-                                <h4 className="font-semibold text-blue-900">{species}</h4>
+                                <h4 className="font-semibold text-brand-900">{species}</h4>
                                 <p className="text-2xl font-bold mt-2">{count.toLocaleString()}</p>
                                 <p className="text-sm text-muted-foreground">Total Fingerlings</p>
                               </div>
@@ -695,7 +695,7 @@ export function PondsCagesManagement() {
                                             <div
                                               className={`h-2 rounded-full transition-all ${
                                                 utilizationRate > 90
-                                                  ? 'bg-red-500'
+                                                  ? 'bg-rose-500'
                                                   : utilizationRate > 75
                                                   ? 'bg-yellow-500'
                                                   : 'bg-green-500'
@@ -730,7 +730,7 @@ export function PondsCagesManagement() {
                                           <Button
                                             variant="outline"
                                             size="sm"
-                                            className="flex-1 text-red-600 hover:text-red-700"
+                                            className="flex-1 text-rose-600 hover:text-rose-700"
                                             onClick={() => handleDelete(cage.id)}
                                           >
                                             <Trash2 className="h-3 w-3 mr-1" />

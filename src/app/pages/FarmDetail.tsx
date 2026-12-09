@@ -586,14 +586,14 @@ export function FarmDetail() {
 
   return (
     <>
-    <div className="bg-gray-50">
-      <div className="bg-blue-600 text-white py-8 px-4">
+    <div className="bg-[#f8fcff]">
+      <div className="bg-gradient-to-r from-[#2f7fd5] via-[#126ed0] to-[#0463ca] text-white border-b border-[#d7b75f]/60 [&_p]:text-white/85 [&_a]:text-white/90 py-8 px-4">
         <div className="max-w-7xl mx-auto">
           <Link
             to={currentUser?.role === 'admin'
               ? `/farms/municipality/${farm.municipalityId}`
               : '/my-farms'}
-            className="inline-flex items-center gap-2 text-blue-100 hover:text-white mb-4"
+            className="inline-flex items-center gap-2 text-brand-800 hover:text-brand-950 mb-4"
           >
             <ArrowLeft className="w-4 h-4" />
             {currentUser?.role === 'admin'
@@ -622,7 +622,7 @@ export function FarmDetail() {
                   </Badge>
                 )}
               </div>
-              <p className="text-blue-100">{farm.location}</p>
+              <p className="text-brand-800">{farm.location}</p>
             </div>
             {currentUser?.role === 'encoder' && (
               <div className="flex gap-2">
@@ -630,7 +630,7 @@ export function FarmDetail() {
                   onClick={handleOpenCalamityDialog}
                   size="lg"
                   variant="outline"
-                  className="bg-white hover:bg-gray-50"
+                  className="bg-white hover:bg-[#f8fcff]"
                 >
                   <AlertCircle className="h-5 w-5 mr-2" />
                   Report Calamity
@@ -638,7 +638,7 @@ export function FarmDetail() {
                 <Button
                   onClick={() => handleOpenDialog()}
                   size="lg"
-                  className="bg-white text-blue-600 hover:bg-blue-50"
+                  className="border border-[#c6a448] bg-[#e8c66a] text-[#3f3212] shadow-sm hover:bg-[#dfb94f]"
                 >
                   <Plus className="h-5 w-5 mr-2" />
                   Add Culture Unit
@@ -683,8 +683,8 @@ export function FarmDetail() {
                   farm.calamityStatus.resolutionStatus === 'resolved'
                     ? 'bg-green-50 border-green-200'
                     : farm.calamityStatus.resolutionStatus === 'restocked'
-                    ? 'bg-blue-50 border-blue-200'
-                    : 'bg-red-50 border-red-200'
+                    ? 'bg-brand-50 border-brand-200'
+                    : 'bg-rose-50 border-rose-200'
                 } border rounded-lg p-4`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-2 flex-1">
@@ -692,8 +692,8 @@ export function FarmDetail() {
                         farm.calamityStatus.resolutionStatus === 'resolved'
                           ? 'text-green-600'
                           : farm.calamityStatus.resolutionStatus === 'restocked'
-                          ? 'text-blue-600'
-                          : 'text-red-600'
+                          ? 'text-brand-600'
+                          : 'text-rose-600'
                       }`} />
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
@@ -701,8 +701,8 @@ export function FarmDetail() {
                             farm.calamityStatus.resolutionStatus === 'resolved'
                               ? 'text-green-900'
                               : farm.calamityStatus.resolutionStatus === 'restocked'
-                              ? 'text-blue-900'
-                              : 'text-red-900'
+                              ? 'text-brand-900'
+                              : 'text-rose-900'
                           }`}>Calamity Status</h3>
                           {farm.calamityStatus.resolutionStatus && (
                             <Badge variant={
@@ -718,8 +718,8 @@ export function FarmDetail() {
                           farm.calamityStatus.resolutionStatus === 'resolved'
                             ? 'text-green-800'
                             : farm.calamityStatus.resolutionStatus === 'restocked'
-                            ? 'text-blue-800'
-                            : 'text-red-800'
+                            ? 'text-brand-800'
+                            : 'text-rose-800'
                         }`}>
                           <strong>Type:</strong> {farm.calamityStatus.calamityType}
                         </p>
@@ -728,8 +728,8 @@ export function FarmDetail() {
                             farm.calamityStatus.resolutionStatus === 'resolved'
                               ? 'text-green-800'
                               : farm.calamityStatus.resolutionStatus === 'restocked'
-                              ? 'text-blue-800'
-                              : 'text-red-800'
+                              ? 'text-brand-800'
+                              : 'text-rose-800'
                           }`}>
                             <strong>Description:</strong> {farm.calamityStatus.description}
                           </p>
@@ -738,7 +738,7 @@ export function FarmDetail() {
                           <p className={`text-sm mb-2 ${
                             farm.calamityStatus.resolutionStatus === 'resolved'
                               ? 'text-green-800'
-                              : 'text-blue-800'
+                              : 'text-brand-800'
                           }`}>
                             <strong>Resolution Notes:</strong> {farm.calamityStatus.resolutionNotes}
                           </p>
@@ -749,8 +749,8 @@ export function FarmDetail() {
                               farm.calamityStatus.resolutionStatus === 'resolved'
                                 ? 'text-green-800'
                                 : farm.calamityStatus.resolutionStatus === 'restocked'
-                                ? 'text-blue-800'
-                                : 'text-red-800'
+                                ? 'text-brand-800'
+                                : 'text-rose-800'
                             }`}>
                               Photos ({farm.calamityStatus.photos.length}):
                             </p>
@@ -771,8 +771,8 @@ export function FarmDetail() {
                           farm.calamityStatus.resolutionStatus === 'resolved'
                             ? 'text-green-700'
                             : farm.calamityStatus.resolutionStatus === 'restocked'
-                            ? 'text-blue-700'
-                            : 'text-red-700'
+                            ? 'text-brand-700'
+                            : 'text-rose-700'
                         }`}>
                           Reported: {new Date(farm.calamityStatus.dateReported!).toLocaleDateString('en-US')} by {farm.calamityStatus.updatedBy}
                         </p>
@@ -812,12 +812,12 @@ export function FarmDetail() {
               <div key={cage.id} className="relative">
                 <Card className="h-full">
                   <Link to={`/cages/${cage.id}`}>
-                    <div className="hover:bg-gray-50 transition-colors">
+                    <div className="hover:bg-[#f8fcff] transition-colors">
                       <CardHeader>
                         <div className="flex items-start justify-between">
                           <CardTitle className="flex items-center gap-2 mb-1">
                             {cage.type === 'cage' ? (
-                              <Waves className="h-5 w-5 text-blue-500" />
+                              <Waves className="h-5 w-5 text-brand-500" />
                             ) : (
                               <Map className="h-5 w-5 text-green-500" />
                             )}
@@ -839,7 +839,7 @@ export function FarmDetail() {
                                 onClick={(e) => handleDelete(cage, e)}
                                 className="h-8 w-8 p-0"
                               >
-                                <Trash2 className="h-4 w-4 text-red-500" />
+                                <Trash2 className="h-4 w-4 text-rose-500" />
                               </Button>
                             </div>
                           )}
@@ -882,7 +882,7 @@ export function FarmDetail() {
                                   <div
                                     className={`h-2 rounded-full ${
                                       utilizationRate > 90
-                                        ? 'bg-red-500'
+                                        ? 'bg-rose-500'
                                         : utilizationRate > 75
                                         ? 'bg-yellow-500'
                                         : 'bg-green-500'
@@ -969,7 +969,7 @@ export function FarmDetail() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="name">
-                    Name <span className="text-red-500">*</span>
+                    Name <span className="text-rose-500">*</span>
                   </Label>
                   <Input
                     id="name"
@@ -982,7 +982,7 @@ export function FarmDetail() {
 
                 <div>
                   <Label htmlFor="type">
-                    Type <span className="text-red-500">*</span>
+                    Type <span className="text-rose-500">*</span>
                   </Label>
                   <Select
                     value={formData.type}
@@ -1001,7 +1001,7 @@ export function FarmDetail() {
 
               <div>
                 <Label htmlFor="capacity">
-                  Capacity <span className="text-red-500">*</span>
+                  Capacity <span className="text-rose-500">*</span>
                 </Label>
                 <Input
                   id="capacity"
@@ -1099,7 +1099,7 @@ export function FarmDetail() {
                 <>
                   <div>
                     <Label htmlFor="calamityType">
-                      Calamity Type <span className="text-red-500">*</span>
+                      Calamity Type <span className="text-rose-500">*</span>
                     </Label>
                     <Select
                       value={calamityForm.calamityType}
@@ -1137,7 +1137,7 @@ export function FarmDetail() {
 
                   <div>
                     <Label htmlFor="calamityPhotos">
-                      Photos {currentUser?.role !== 'admin' && <span className="text-red-500">*</span>} (Max 5 photos, 10 MB each)
+                      Photos {currentUser?.role !== 'admin' && <span className="text-rose-500">*</span>} (Max 5 photos, 10 MB each)
                     </Label>
                     <Input
                       id="calamityPhotos"
@@ -1161,7 +1161,7 @@ export function FarmDetail() {
                               type="button"
                               onClick={() => handleRemovePhoto(index)}
                               disabled={currentUser?.role === 'admin'}
-                              className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                              className="absolute top-1 right-1 bg-rose-500 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                             >
                               ×
                             </button>
@@ -1244,7 +1244,7 @@ export function FarmDetail() {
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <div className="space-y-3 bg-gray-50 p-4 rounded-md">
+            <div className="space-y-3 bg-[#f8fcff] p-4 rounded-md">
               <div className="flex justify-between">
                 <span className="text-gray-600">Culture Unit:</span>
                 <span className="font-medium">{harvestingCage?.name}</span>
@@ -1300,7 +1300,7 @@ export function FarmDetail() {
             <div className="grid gap-4 py-4">
               <div>
                 <Label htmlFor="input-waterType">
-                  Water Type <span className="text-red-500">*</span>
+                  Water Type <span className="text-rose-500">*</span>
                 </Label>
                 <Select
                   value={inputFormData.waterType}
@@ -1318,7 +1318,7 @@ export function FarmDetail() {
 
               <div>
                 <Label htmlFor="input-species">
-                  Species <span className="text-red-500">*</span>
+                  Species <span className="text-rose-500">*</span>
                 </Label>
                 <Select
                   value={inputFormData.species}
@@ -1379,7 +1379,7 @@ export function FarmDetail() {
                     onChange={() => {}}
                     placeholder="Auto-calculated"
                     disabled={true}
-                    className="bg-gray-50"
+                    className="bg-[#f8fcff]"
                   />
                   <p className="text-xs text-gray-500 mt-1">
                     Based on species max growth period

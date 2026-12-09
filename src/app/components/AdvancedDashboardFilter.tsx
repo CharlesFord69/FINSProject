@@ -28,6 +28,8 @@ export interface DashboardFilterState {
   species: string[];
 }
 
+export const FIXED_DASHBOARD_REGION = 'Cagayan Valley (Region II)';
+
 interface FilterOption {
   value: string;
   label: string;
@@ -37,7 +39,6 @@ interface AdvancedDashboardFilterProps {
   searchControl: ReactNode;
   draft: DashboardFilterState;
   applied: DashboardFilterState;
-  regions: FilterOption[];
   provinces: FilterOption[];
   municipalities: FilterOption[];
   farms: FilterOption[];
@@ -114,7 +115,6 @@ export function AdvancedDashboardFilter({
   searchControl,
   draft,
   applied,
-  regions,
   provinces,
   municipalities,
   farms,
@@ -134,8 +134,9 @@ export function AdvancedDashboardFilter({
     () =>
       (Object.entries(applied) as Array<
         [keyof DashboardFilterState, string | string[]]
-      >).filter(([, value]) =>
-        Array.isArray(value) ? value.length > 0 : Boolean(value),
+      >).filter(([key, value]) =>
+        key !== 'region' &&
+        (Array.isArray(value) ? value.length > 0 : Boolean(value)),
       ),
     [applied],
   );
@@ -191,28 +192,16 @@ export function AdvancedDashboardFilter({
               <div className="space-y-2">
                 <Label>Region</Label>
                 <Select
-                  value={draft.region || 'all'}
-                  onValueChange={(value) =>
-                    onDraftChange({
-                      ...draft,
-                      region: value === 'all' ? '' : value,
-                      provinceId: '',
-                      municipalityId: '',
-                      farmId: '',
-                    })
-                  }
-                  disabled={regions.length === 0}
+                  value={FIXED_DASHBOARD_REGION}
+                  disabled
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="All regions" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All regions</SelectItem>
-                    {regions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value={FIXED_DASHBOARD_REGION}>
+                      Cagayan Valley Region II
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
