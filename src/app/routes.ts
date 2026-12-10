@@ -17,6 +17,7 @@ import { Reports } from './pages/Reports';
 import { Login } from './pages/Login';
 import { UserManagement } from './pages/UserManagement';
 import { HarvestHistory } from './pages/HarvestHistory';
+import { AffectedFarms } from './pages/AffectedFarms';
 
 export const router = createBrowserRouter([
   {
@@ -74,6 +75,10 @@ export const router = createBrowserRouter([
       {
         path: 'validation',
         Component: Validation,
+      },
+      {
+        path: 'affected-farms',
+        Component: AffectedFarms,
       },
       {
         path: 'alerts',

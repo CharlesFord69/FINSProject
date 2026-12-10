@@ -1,7 +1,7 @@
 import { Cage, WaterQuality, FishHealth, FeedingRecord, Production, Alert, Province, Municipality, Farm, FishSpecies, User, RestockHistory, HarvestHistory } from '../types';
 import {
   createUserRecord, updateUserRecord, deleteUserRecord, deleteFishSpeciesRecord,
-  deleteFarmRecord,
+  deleteFarmRecord, deleteCageRecord,
   syncProvinces, syncMunicipalities, syncFarms, syncFishSpecies,
   syncCages, syncWaterQuality, syncFishHealth, syncFeeding, syncProduction,
   syncAlerts, syncRestockHistory, syncHarvestHistory,
@@ -294,12 +294,41 @@ export const getCagesByFarm = (farmId: string): Cage[] => {
   return loadCages().filter((c) => c.farmId === farmId);
 };
 
-export const deleteCage = (id: string): boolean => {
+export const deleteCage = async (id: string): Promise<boolean> => {
   const cages = loadCages();
   const filtered = cages.filter((c) => c.id !== id);
   if (filtered.length === cages.length) return false;
-  
-  saveCages(filtered);
+
+  await deleteCageRecord(id);
+  saveToStorage(STORAGE_KEYS.CAGES, filtered);
+  saveToStorage(
+    STORAGE_KEYS.WATER_QUALITY,
+    loadWaterQuality().filter((record) => record.cageId !== id),
+  );
+  saveToStorage(
+    STORAGE_KEYS.FISH_HEALTH,
+    loadFishHealth().filter((record) => record.cageId !== id),
+  );
+  saveToStorage(
+    STORAGE_KEYS.FEEDING,
+    loadFeeding().filter((record) => record.cageId !== id),
+  );
+  saveToStorage(
+    STORAGE_KEYS.PRODUCTION,
+    loadProduction().filter((record) => record.cageId !== id),
+  );
+  saveToStorage(
+    STORAGE_KEYS.ALERTS,
+    loadAlerts().filter((record) => record.cageId !== id),
+  );
+  saveToStorage(
+    STORAGE_KEYS.RESTOCK_HISTORY,
+    loadRestockHistory().filter((record) => record.cageId !== id),
+  );
+  saveToStorage(
+    STORAGE_KEYS.HARVEST_HISTORY,
+    loadHarvestHistory().filter((record) => record.cageId !== id),
+  );
   return true;
 };
 

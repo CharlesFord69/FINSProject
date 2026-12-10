@@ -1,4 +1,4 @@
-import type { Alert } from "../types";
+import type { Alert, Cage } from "../types";
 
 export const CALAMITY_ALERT_PARAMETER = "culture_unit_calamity";
 const CALAMITY_MESSAGE_PREFIX = "FINS_CALAMITY:";
@@ -13,6 +13,17 @@ export interface CultureUnitCalamityReport {
   resolutionStatus?: string;
   resolutionNotes?: string;
   resolvedDate?: string;
+  validationStatus?: "pending" | "approved" | "rejected";
+  validatedBy?: string;
+  validatedAt?: string;
+  validationNotes?: string;
+}
+
+export interface CalamitySpeciesSummary {
+  species: string;
+  affectedCultureUnits: number;
+  affectedFish: number;
+  estimatedDeadFish: number;
 }
 
 export const serializeCalamityReport = (
@@ -48,6 +59,45 @@ export const findCalamityAlert = (
       alert.cageId === cageId &&
       alert.parameter === CALAMITY_ALERT_PARAMETER,
   );
+
+export const calculateCalamitySpeciesSummary = (
+  cages: Cage[],
+  alerts: Alert[],
+): CalamitySpeciesSummary[] => {
+  const summary = new Map<string, CalamitySpeciesSummary>();
+
+  alerts.forEach((alert) => {
+    const report = parseCalamityReport(alert);
+    if (
+      !report ||
+      alert.status !== "active" ||
+      report.validationStatus === "rejected"
+    ) {
+      return;
+    }
+    const cage = cages.find((item) => item.id === alert.cageId);
+    if (!cage) return;
+    const species = cage.species || "Unassigned species";
+    const population = cage.currentPopulation ?? 0;
+    const deadFish = Math.round(
+      population * (report.damagePercentage / 100),
+    );
+    const current = summary.get(species) ?? {
+      species,
+      affectedCultureUnits: 0,
+      affectedFish: 0,
+      estimatedDeadFish: 0,
+    };
+    current.affectedCultureUnits += 1;
+    current.affectedFish += population;
+    current.estimatedDeadFish += deadFish;
+    summary.set(species, current);
+  });
+
+  return [...summary.values()].sort(
+    (a, b) => b.estimatedDeadFish - a.estimatedDeadFish,
+  );
+};
 
 const readAsDataUrl = (file: Blob): Promise<string> =>
   new Promise((resolve, reject) => {

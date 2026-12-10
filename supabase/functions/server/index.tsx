@@ -315,7 +315,9 @@ app.post("/make-server-d79eeaf3/data/delete", async (c) => {
   }
 
   if (
-    !["fins_fish_species", "fins_farms"].includes(body.table || "") ||
+    !["fins_fish_species", "fins_farms", "fins_cages"].includes(
+      body.table || "",
+    ) ||
     !body.id ||
     !body.actor?.id ||
     !body.actor.password
@@ -415,6 +417,65 @@ app.post("/make-server-d79eeaf3/data/delete", async (c) => {
         { success: false, error: harvestByFarmError.message },
         500,
       )
+    }
+  }
+
+  if (body.table === "fins_cages") {
+    const { data: cage, error: cageError } = await db
+      .from("fins_cages")
+      .select("id, farm_id")
+      .eq("id", body.id)
+      .maybeSingle()
+    if (cageError) {
+      return c.json({ success: false, error: cageError.message }, 500)
+    }
+    if (!cage) {
+      return c.json({ success: false, error: "Culture unit not found" }, 404)
+    }
+    const { data: farm, error: farmError } = await db
+      .from("fins_farms")
+      .select("id, municipality_id")
+      .eq("id", cage.farm_id)
+      .maybeSingle()
+    if (farmError || !farm) {
+      return c.json(
+        {
+          success: false,
+          error: farmError?.message || "The culture unit's farm was not found",
+        },
+        farmError ? 500 : 404,
+      )
+    }
+    const assignedMunicipalities = municipalityTokens(actor.assigned_farm_ids)
+    if (
+      !assignedMunicipalities.includes(farm.municipality_id) &&
+      !actor.assigned_farm_ids?.includes(farm.id)
+    ) {
+      return c.json(
+        {
+          success: false,
+          error: "You cannot delete a culture unit outside your municipality",
+        },
+        403,
+      )
+    }
+    const childTables = [
+      "fins_water_quality",
+      "fins_fish_health",
+      "fins_feeding_records",
+      "fins_production",
+      "fins_alerts",
+      "fins_restock_history",
+      "fins_harvest_history",
+    ]
+    for (const childTable of childTables) {
+      const { error } = await db
+        .from(childTable)
+        .delete()
+        .eq("cage_id", cage.id)
+      if (error) {
+        return c.json({ success: false, error: error.message }, 500)
+      }
     }
   }
 

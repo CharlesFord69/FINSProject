@@ -21,9 +21,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../components/ui/alert-dialog';
 import { getFarmById, getCagesByFarm, getMunicipalityById, addCage, updateCage, deleteCage, loadFishSpecies, getCurrentUser, addHarvestRecord, loadCages, saveCages, canManageFarm, addAlert, updateAlert, loadAlerts, loadUsers, getAssignedMunicipalityIds } from '../lib/storage';
 import { Farm, Cage, Alert } from '../types';
-import { ArrowLeft, Waves, Map, Plus, Edit, Trash2, AlertCircle, CheckCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Waves, Map, Plus, Edit, Trash2, AlertCircle, CheckCircle, RefreshCw, BarChart3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatSquareMeters } from '../lib/units';
 import {
@@ -33,6 +43,7 @@ import {
   parseCalamityReport,
   serializeCalamityReport,
 } from '../lib/calamity';
+import { CalamitySummaryDialog } from '../components/CalamitySummaryDialog';
 
 const CALAMITY_TYPES = [
   'Typhoon',
@@ -60,6 +71,9 @@ export function FarmDetail() {
   const [harvestingCage, setHarvestingCage] = useState<Cage | null>(null);
   const [inputCage, setInputCage] = useState<Cage | null>(null);
   const [calamityCage, setCalamityCage] = useState<Cage | null>(null);
+  const [deletingCage, setDeletingCage] = useState<Cage | null>(null);
+  const [isDeletingCage, setIsDeletingCage] = useState(false);
+  const [isCalamitySummaryOpen, setIsCalamitySummaryOpen] = useState(false);
   const [calamityAlerts, setCalamityAlerts] = useState<Alert[]>([]);
   const [fishSpeciesList, setFishSpeciesList] = useState<string[]>([]);
   const [calamityForm, setCalamityForm] = useState({
@@ -202,11 +216,29 @@ export function FarmDetail() {
   const handleDelete = (cage: Cage, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    
-    if (confirm(`Are you sure you want to delete ${cage.name}?`)) {
-      deleteCage(cage.id);
-      toast.success(`${cage.name} deleted successfully`);
+    setDeletingCage(cage);
+  };
+
+  const confirmDeleteCage = async () => {
+    if (!deletingCage) return;
+    setIsDeletingCage(true);
+    try {
+      const deleted = await deleteCage(deletingCage.id);
+      if (!deleted) {
+        toast.error(`${deletingCage.name} could not be found`);
+        return;
+      }
+      toast.success(`${deletingCage.name} and its associated data were deleted`);
+      setDeletingCage(null);
       loadCagesData();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : `Could not delete ${deletingCage.name}`,
+      );
+    } finally {
+      setIsDeletingCage(false);
     }
   };
 
@@ -621,6 +653,22 @@ export function FarmDetail() {
       resolvedDate: shouldClearCalamity
         ? new Date().toISOString()
         : existingReport?.resolvedDate,
+      validationStatus:
+        currentUser?.role === 'encoder'
+          ? 'pending' as const
+          : existingReport?.validationStatus,
+      validatedBy:
+        currentUser?.role === 'encoder'
+          ? undefined
+          : existingReport?.validatedBy,
+      validatedAt:
+        currentUser?.role === 'encoder'
+          ? undefined
+          : existingReport?.validatedAt,
+      validationNotes:
+        currentUser?.role === 'encoder'
+          ? undefined
+          : existingReport?.validationNotes,
     };
     const alertValues = {
       cageId: calamityCage.id,
@@ -733,7 +781,17 @@ export function FarmDetail() {
         </Card>
 
         {/* Culture Units */}
-        <h2 className="text-2xl mb-4">Culture Units ({cages.length})</h2>
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h2 className="text-2xl">Culture Units ({cages.length})</h2>
+          <Button
+            variant="outline"
+            onClick={() => setIsCalamitySummaryOpen(true)}
+            disabled={calamityAlerts.length === 0}
+          >
+            <BarChart3 className="mr-2 h-4 w-4" />
+            Summary
+          </Button>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {cages.map((cage) => {
             const utilizationRate = ((cage.currentPopulation || 0) / cage.capacity) * 100;
@@ -758,9 +816,15 @@ export function FarmDetail() {
                             )}
                             {cage.name}
                             {calamityReport && calamityAlert?.status === 'active' && (
-                              <Badge variant="destructive" className="ml-1">
-                                Calamity
-                              </Badge>
+                              <>
+                                <Badge variant="destructive" className="ml-1">
+                                  Affected
+                                </Badge>
+                                <span className="text-xs font-normal text-rose-700">
+                                  {calamityReport.calamityType} ·{' '}
+                                  {calamityReport.damagePercentage}% damage
+                                </span>
+                              </>
                             )}
                           </CardTitle>
                           {currentUser?.role === 'encoder' && (
@@ -836,35 +900,6 @@ export function FarmDetail() {
                           )}
                         </div>
 
-                        {calamityReport && (
-                          <div
-                            className={`rounded-lg border p-3 text-sm ${
-                              calamityAlert?.status === 'resolved'
-                                ? 'border-green-200 bg-green-50 text-green-900'
-                                : 'border-rose-200 bg-rose-50 text-rose-900'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-semibold">
-                                {calamityReport.calamityType}
-                              </span>
-                              <Badge
-                                variant={
-                                  calamityAlert?.status === 'resolved'
-                                    ? 'secondary'
-                                    : 'destructive'
-                                }
-                              >
-                                {calamityReport.damagePercentage}% damage
-                              </Badge>
-                            </div>
-                            {calamityReport.description && (
-                              <p className="mt-2 text-xs">
-                                {calamityReport.description}
-                              </p>
-                            )}
-                          </div>
-                        )}
                       </CardContent>
                     </div>
                   </Link>
@@ -1450,6 +1485,48 @@ export function FarmDetail() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <CalamitySummaryDialog
+        open={isCalamitySummaryOpen}
+        onOpenChange={setIsCalamitySummaryOpen}
+        cages={cages}
+        alerts={calamityAlerts}
+        title={`${farm.name} — Dead Fish Summary`}
+      />
+
+      <AlertDialog
+        open={Boolean(deletingCage)}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingCage) setDeletingCage(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Culture Unit</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to permanently delete{" "}
+              <strong>{deletingCage?.name}</strong>? This will also remove its
+              monitoring records, alerts, calamity reports, restocks, and
+              harvest history. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingCage}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-rose-600 hover:bg-rose-700"
+              disabled={isDeletingCage}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDeleteCage();
+              }}
+            >
+              {isDeletingCage ? "Deleting…" : "Delete Permanently"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
     </>
   );

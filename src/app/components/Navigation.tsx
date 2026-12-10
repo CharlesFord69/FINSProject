@@ -20,6 +20,10 @@ import {
   DialogTitle,
 } from './ui/dialog';
 import logoImage from 'figma:asset/01132dc76441486a9bb1848753657ca515e38521.png';
+import {
+  CALAMITY_ALERT_PARAMETER,
+  parseCalamityReport,
+} from '../lib/calamity';
 
 export function Navigation() {
   const location = useLocation();
@@ -27,12 +31,14 @@ export function Navigation() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [pendingValidationCount, setPendingValidationCount] = useState(0);
+  const [pendingCalamityCount, setPendingCalamityCount] = useState(0);
   const currentUser = getCurrentUser();
 
   useEffect(() => {
     const updatePendingValidationCount = () => {
       if (currentUser?.role !== 'validator') {
         setPendingValidationCount(0);
+        setPendingCalamityCount(0);
         return;
       }
 
@@ -54,14 +60,24 @@ export function Navigation() {
           .map((cage) => cage.id),
       );
 
+      const visibleAlerts = loadAlerts().filter((alert) =>
+        visibleCageIds.has(alert.cageId),
+      );
       setPendingValidationCount(
-        loadAlerts().filter(
+        visibleAlerts.filter(
           (alert) =>
             alert.status === 'active' &&
             ['culture_unit_validation', 'restock_validation'].includes(
               alert.parameter || '',
-            ) &&
-            visibleCageIds.has(alert.cageId),
+            ),
+        ).length,
+      );
+      setPendingCalamityCount(
+        visibleAlerts.filter(
+          (alert) =>
+            alert.parameter === CALAMITY_ALERT_PARAMETER &&
+            (parseCalamityReport(alert)?.validationStatus ?? 'pending') ===
+              'pending',
         ).length,
       );
     };
@@ -98,6 +114,7 @@ export function Navigation() {
   const allNavItems = [
     { path: '/', label: 'Dashboard', icon: Home, roles: ['admin'], tooltip: 'Overview of all culture units, harvest stats, and owner summary' },
     { path: '/validation', label: 'Validation', icon: CheckCircle, roles: ['validator'], tooltip: 'Review pending culture-unit data submissions' },
+    { path: '/affected-farms', label: 'Affected Farms', icon: AlertTriangle, roles: ['validator'], tooltip: 'Validate culture-unit calamity reports and review estimated fish losses' },
     {
       path: currentUser?.role === 'admin' ? '/farms' : '/my-farms',
       label: 'Farms',
@@ -155,6 +172,12 @@ export function Navigation() {
                         pendingValidationCount > 0 && (
                           <span className="inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-semibold text-white">
                             {pendingValidationCount}
+                          </span>
+                        )}
+                      {item.path === '/affected-farms' &&
+                        pendingCalamityCount > 0 && (
+                          <span className="inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-semibold text-white">
+                            {pendingCalamityCount}
                           </span>
                         )}
                     </Link>
@@ -234,6 +257,12 @@ export function Navigation() {
                     pendingValidationCount > 0 && (
                       <span className="ml-auto inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-semibold text-white">
                         {pendingValidationCount}
+                      </span>
+                    )}
+                  {item.path === '/affected-farms' &&
+                    pendingCalamityCount > 0 && (
+                      <span className="ml-auto inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-semibold text-white">
+                        {pendingCalamityCount}
                       </span>
                     )}
                 </Link>
