@@ -156,6 +156,7 @@ async function mutateUser(
       body: JSON.stringify({
         action,
         actor: { id: actor.id, password: actor.password },
+        logical_role: user.role,
         user: appUserToDb(user),
       }),
     },
@@ -278,7 +279,7 @@ const appUserToDb = (u: User) => ({
   id: u.id,
   username: u.username,
   password: u.password,
-  role: u.role,
+  role: u.role === "admin" ? "admin" : "user",
   assigned_farm_ids: u.assignedFarmIds,
   two_factor_secret: u.twoFactorSecret ?? null,
   two_factor_enabled: u.twoFactorEnabled,
@@ -398,7 +399,14 @@ const appHarvestToDb = (h: HarvestHistory) => ({
 
 const dbUserToApp = (r: any): User => ({
   id: r.id, username: r.username, password: r.password ?? "",
-  role: r.role === "user" ? "encoder" : r.role,
+  role:
+    r.role === "user"
+      ? (r.assigned_farm_ids ?? []).some((id: string) =>
+          id.startsWith("province:"),
+        )
+        ? "validator"
+        : "encoder"
+      : r.role,
   assignedFarmIds: r.assigned_farm_ids ?? [],
   twoFactorSecret: r.two_factor_secret ?? undefined,
   twoFactorEnabled: r.two_factor_enabled,

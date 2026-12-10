@@ -91,11 +91,12 @@ app.post("/make-server-d79eeaf3/kv-bulk-set", async (c) => {
 type UserMutation = {
   action?: "create" | "update" | "delete"
   actor?: { id?: string; password?: string }
+  logical_role?: "admin" | "validator" | "encoder"
   user?: {
     id?: string
     username?: string
     password?: string
-    role?: "admin" | "validator" | "encoder"
+    role?: "admin" | "user"
     assigned_farm_ids?: string[]
     two_factor_secret?: string | null
     two_factor_enabled?: boolean
@@ -123,6 +124,17 @@ const municipalityTokens = (assignments: unknown) =>
         )
         .map((value) => value.slice("municipality:".length))
     : []
+
+const logicalRole = (
+  user: { role?: string; assigned_farm_ids?: unknown } | null,
+): "admin" | "validator" | "encoder" | null => {
+  if (!user) return null
+  if (user.role === "admin") return "admin"
+  if (user.role === "validator" || user.role === "encoder") return user.role
+  return provinceTokens(user.assigned_farm_ids).length > 0
+    ? "validator"
+    : "encoder"
+}
 
 const sha256 = async (message: string) => {
   const bytes = new TextEncoder().encode(message)
@@ -277,7 +289,7 @@ app.post("/make-server-d79eeaf3/data/upsert", async (c) => {
     actorError ||
     !actor ||
     actor.password !== body.actor.password ||
-    !["admin", "validator", "encoder"].includes(actor.role)
+    !logicalRole(actor)
   ) {
     return c.json({ success: false, error: "Not authorized to save data" }, 403)
   }
@@ -304,7 +316,8 @@ app.post("/make-server-d79eeaf3/users/mutate", async (c) => {
     !body.action ||
     !body.actor?.id ||
     !body.actor.password ||
-    !body.user?.id
+    !body.user?.id ||
+    !body.logical_role
   ) {
     return c.json({ success: false, error: "Incomplete user mutation" }, 400)
   }
@@ -316,11 +329,13 @@ app.post("/make-server-d79eeaf3/users/mutate", async (c) => {
     .eq("id", body.actor.id)
     .maybeSingle()
 
+  const actorRole = logicalRole(actor)
   if (
     actorError ||
     !actor ||
     actor.password !== body.actor.password ||
-    !["admin", "validator"].includes(actor.role)
+    !actorRole ||
+    !["admin", "validator"].includes(actorRole)
   ) {
     return c.json({ success: false, error: "Not authorized to manage users" }, 403)
   }
@@ -338,28 +353,31 @@ app.post("/make-server-d79eeaf3/users/mutate", async (c) => {
   }
 
   const target = body.action === "delete" ? existing : body.user
-  if (!target || target.role === "admin") {
+  const targetRole =
+    body.action === "delete" ? logicalRole(existing) : body.logical_role
+  const existingRole = logicalRole(existing)
+  if (!target || !targetRole || targetRole === "admin") {
     return c.json(
       { success: false, error: "Admin accounts cannot be changed here" },
       403,
     )
   }
-  if (existing && existing.role !== target.role) {
+  if (existing && existingRole !== targetRole) {
     return c.json(
       { success: false, error: "User roles cannot be changed here" },
       403,
     )
   }
 
-  if (actor.role === "admin") {
-    if (body.action === "create" && target.role !== "validator") {
+  if (actorRole === "admin") {
+    if (body.action === "create" && targetRole !== "validator") {
       return c.json(
         { success: false, error: "Admins can create Validator accounts only" },
         403,
       )
     }
   } else {
-    if (target.role !== "encoder" || (existing && existing.role !== "encoder")) {
+    if (targetRole !== "encoder" || (existing && existingRole !== "encoder")) {
       return c.json(
         { success: false, error: "Validators can manage Encoder accounts only" },
         403,
@@ -405,10 +423,11 @@ app.post("/make-server-d79eeaf3/users/mutate", async (c) => {
       body.action === "update" && existing
         ? {
             ...body.user,
+            role: "user",
             password: body.user.password || existing.password,
             created_at: body.user.created_at || existing.created_at,
           }
-        : body.user
+        : { ...body.user, role: "user" }
     if (!userToSave.password) {
       return c.json(
         { success: false, error: "A password is required for new users" },
