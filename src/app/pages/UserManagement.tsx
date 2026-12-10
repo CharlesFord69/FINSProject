@@ -166,7 +166,12 @@ export function UserManagement() {
         return;
       }
       const hashed = await hashPassword(formData.password);
-      updateUser(editingUser!.id, { password: hashed });
+      try {
+        await updateUser(editingUser!.id, { password: hashed });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Could not update user');
+        return;
+      }
       toast.success(`Password updated for ${editingUser!.username}`);
       loadData();
       handleCloseDialog();
@@ -238,20 +243,35 @@ export function UserManagement() {
 
       if (formData.password) {
         const hashed = await hashPassword(formData.password);
-        updateUser(editingUser.id, { ...updates, password: hashed });
+        try {
+          await updateUser(editingUser.id, { ...updates, password: hashed });
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : 'Could not update user');
+          return;
+        }
       } else {
-        updateUser(editingUser.id, updates);
+        try {
+          await updateUser(editingUser.id, updates);
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : 'Could not update user');
+          return;
+        }
       }
       toast.success(`User ${formData.username} updated successfully`);
     } else {
       const hashed = await hashPassword(formData.password);
-      addUser({
-        username: formData.username,
-        password: hashed,
-        role: targetRole,
-        assignedFarmIds: geographicAssignments,
-        twoFactorEnabled: formData.twoFactorEnabled,
-      });
+      try {
+        await addUser({
+          username: formData.username,
+          password: hashed,
+          role: targetRole,
+          assignedFarmIds: geographicAssignments,
+          twoFactorEnabled: formData.twoFactorEnabled,
+        });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Could not create user');
+        return;
+      }
       toast.success(`User ${formData.username} created successfully`);
     }
 
@@ -269,7 +289,7 @@ export function UserManagement() {
     setIsDeleteDialogOpen(true);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (userToDelete) {
       if (userToDelete.role !== managedRole) {
         toast.error(`You can only delete ${managedRole} accounts`);
@@ -277,8 +297,15 @@ export function UserManagement() {
         setUserToDelete(null);
         return;
       }
-      if (!deleteUser(userToDelete.id)) {
-        toast.error('Admin accounts cannot be deleted');
+      try {
+        if (!(await deleteUser(userToDelete.id))) {
+          toast.error('Admin accounts cannot be deleted');
+          setIsDeleteDialogOpen(false);
+          setUserToDelete(null);
+          return;
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Could not delete user');
         setIsDeleteDialogOpen(false);
         setUserToDelete(null);
         return;

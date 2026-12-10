@@ -1,6 +1,7 @@
 import { Cage, WaterQuality, FishHealth, FeedingRecord, Production, Alert, Province, Municipality, Farm, FishSpecies, User, RestockHistory, HarvestHistory } from '../types';
 import {
-  syncUsers, syncProvinces, syncMunicipalities, syncFarms, syncFishSpecies,
+  createUserRecord, updateUserRecord, deleteUserRecord,
+  syncProvinces, syncMunicipalities, syncFarms, syncFishSpecies,
   syncCages, syncWaterQuality, syncFishHealth, syncFeeding, syncProduction,
   syncAlerts, syncRestockHistory, syncHarvestHistory,
 } from './db';
@@ -597,7 +598,6 @@ export function getInitialFishSpecies(): FishSpecies[] {
 
 // User operations
 export const loadUsers = (): User[] => loadFromStorage<User>(STORAGE_KEYS.USERS, getInitialUsers());
-export const saveUsers = (users: User[]): void => { saveToStorage(STORAGE_KEYS.USERS, users); syncUsers(users).catch(console.warn); };
 
 export const getUserById = (id: string): User | null => {
   return loadUsers().find((u) => u.id === id) || null;
@@ -607,33 +607,32 @@ export const getUserByUsername = (username: string): User | null => {
   return loadUsers().find((u) => u.username === username) || null;
 };
 
-export const addUser = (user: Omit<User, 'id' | 'createdAt'>): User => {
+export const addUser = async (user: Omit<User, 'id' | 'createdAt'>): Promise<User> => {
   const users = loadUsers();
+  const actor = getCurrentUser();
+  if (!actor) throw new Error('Your session is no longer valid');
   const newUser: User = {
     ...user,
     id: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
   };
+  await createUserRecord(newUser, actor);
   users.push(newUser);
-  saveUsers(users);
+  saveToStorage(STORAGE_KEYS.USERS, users);
   return newUser;
 };
 
-export const updateUser = (id: string, updates: Partial<User>): User | null => {
+export const updateUser = async (id: string, updates: Partial<User>): Promise<User | null> => {
   const users = loadUsers();
   const index = users.findIndex((u) => u.id === id);
   if (index === -1) return null;
 
   const currentUser = getCurrentUser();
-  const allowedUpdates =
-    'password' in updates && currentUser?.role !== 'admin'
-      ? Object.fromEntries(
-          Object.entries(updates).filter(([key]) => key !== 'password'),
-        ) as Partial<User>
-      : updates;
-
-  users[index] = { ...users[index], ...allowedUpdates };
-  saveUsers(users);
+  if (!currentUser) throw new Error('Your session is no longer valid');
+  const updatedUser = { ...users[index], ...updates };
+  await updateUserRecord(updatedUser, currentUser);
+  users[index] = updatedUser;
+  saveToStorage(STORAGE_KEYS.USERS, users);
 
   if (currentUser?.id === id) {
     setCurrentUser(users[index]);
@@ -642,14 +641,17 @@ export const updateUser = (id: string, updates: Partial<User>): User | null => {
   return users[index];
 };
 
-export const deleteUser = (id: string): boolean => {
+export const deleteUser = async (id: string): Promise<boolean> => {
   const users = loadUsers();
   const user = users.find((candidate) => candidate.id === id);
   if (!user || user.role === 'admin') return false;
+  const actor = getCurrentUser();
+  if (!actor) throw new Error('Your session is no longer valid');
 
+  await deleteUserRecord(user, actor);
   const filtered = users.filter((u) => u.id !== id);
 
-  saveUsers(filtered);
+  saveToStorage(STORAGE_KEYS.USERS, filtered);
   return true;
 };
 
