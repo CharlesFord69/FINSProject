@@ -149,9 +149,20 @@ export function FishManagement() {
     handleCloseDialog();
   };
 
-  const handleDelete = (id: string, name: string) => {
+  const handleDelete = async (id: string, name: string) => {
     if (confirm(`Are you sure you want to delete ${name}?`)) {
-      deleteFishSpecies(id);
+      try {
+        const deleted = await deleteFishSpecies(id);
+        if (!deleted) {
+          toast.error(`${name} could not be found`);
+          return;
+        }
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : `Could not delete ${name}`,
+        );
+        return;
+      }
       toast.success(`${name} deleted successfully`);
       loadData();
     }

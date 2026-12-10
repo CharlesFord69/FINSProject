@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Badge } from '../components/ui/badge';
 import { getMunicipalityById, getFarmsByMunicipality, getCagesByFarm, getProvinceById, getCurrentUser, getAssignedMunicipalityIds } from '../lib/storage';
 import { Municipality, Farm } from '../types';
-import { ArrowLeft, Warehouse, ChevronRight, AlertCircle, CheckCircle } from 'lucide-react';
+import { ArrowLeft, Warehouse, ChevronRight } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
 import { formatSquareMeters } from '../lib/units';
 
@@ -80,11 +80,7 @@ export function Farms() {
             
             return (
               <Link key={farm.id} to={`/farms/farm/${farm.id}`}>
-                <Card className={`hover:shadow-lg transition-shadow cursor-pointer h-full ${
-                  farm.calamityStatus?.isAffected && !farm.calamityStatus?.resolutionStatus
-                    ? 'border-rose-300'
-                    : ''
-                }`}>
+                <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full">
                   <CardHeader>
                     <CardTitle className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
@@ -92,31 +88,6 @@ export function Farms() {
                         {farm.name}
                       </div>
                       <div className="flex items-center gap-2">
-                        {farm.calamityStatus?.isAffected && (
-                          farm.calamityStatus.resolutionStatus === 'resolved' ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <CheckCircle className="h-5 w-5 text-green-500" />
-                              </TooltipTrigger>
-                              <TooltipContent>Calamity resolved — farm is back to normal operations</TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <AlertCircle className={`h-5 w-5 ${
-                                  farm.calamityStatus.resolutionStatus === 'restocked'
-                                    ? 'text-brand-500'
-                                    : 'text-rose-500'
-                                }`} />
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                {farm.calamityStatus.resolutionStatus === 'restocked'
-                                  ? 'Farm restocked after calamity — monitoring recovery'
-                                  : `Calamity alert: ${farm.calamityStatus.calamityType || 'Affected'} — action required`}
-                              </TooltipContent>
-                            </Tooltip>
-                          )
-                        )}
                         <ChevronRight className="h-5 w-5 text-gray-400" />
                       </div>
                     </CardTitle>
@@ -136,28 +107,6 @@ export function Farms() {
                         </TooltipTrigger>
                         <TooltipContent>Number of registered cages and ponds in this farm</TooltipContent>
                       </Tooltip>
-                      {farm.calamityStatus?.isAffected && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Badge variant={
-                              farm.calamityStatus.resolutionStatus === 'resolved'
-                                ? 'default'
-                                : farm.calamityStatus.resolutionStatus === 'restocked'
-                                ? 'secondary'
-                                : 'destructive'
-                            }>
-                              {farm.calamityStatus.resolutionStatus ?? 'Calamity'}
-                            </Badge>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            {farm.calamityStatus.resolutionStatus === 'resolved'
-                              ? 'Calamity fully resolved'
-                              : farm.calamityStatus.resolutionStatus === 'restocked'
-                              ? 'Restocked after calamity — in recovery'
-                              : 'Active calamity event — requires LGU attention'}
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
                     </div>
                     <p className="text-xs text-gray-500">Owner: {farm.manager}</p>
                   </CardContent>

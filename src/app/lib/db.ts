@@ -223,6 +223,33 @@ async function syncRecords(
   }
 }
 
+async function deleteRecord(table: string, id: string): Promise<void> {
+  const storedActor = localStorage.getItem("aqua_current_user");
+  if (!storedActor) throw new Error("Your session is no longer valid");
+  const actor = JSON.parse(storedActor) as User;
+  const response = await fetch(`${EDGE_URL}/data/delete`, {
+    method: "POST",
+    headers: EDGE_HEADERS,
+    body: JSON.stringify({
+      table,
+      id,
+      actor: { id: actor.id, password: actor.password },
+    }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.success) {
+    throw new Error(
+      result?.error || `Could not delete ${table} (HTTP ${response.status})`,
+    );
+  }
+}
+
+export const deleteFishSpeciesRecord = (id: string): Promise<void> =>
+  deleteRecord("fins_fish_species", id);
+
+export const deleteFarmRecord = (id: string): Promise<void> =>
+  deleteRecord("fins_farms", id);
+
 export async function syncProvinces(provinces: Province[]): Promise<void> {
   await syncRecords("fins_provinces", provinces.map(appProvinceToDb));
 }

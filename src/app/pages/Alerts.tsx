@@ -9,11 +9,17 @@ import { AlertTriangle, CheckCircle, Info } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip';
 import { toast } from 'sonner';
 import { formatSquareMeters } from '../lib/units';
+import {
+  CALAMITY_ALERT_PARAMETER,
+  parseCalamityReport,
+} from '../lib/calamity';
 
 const isValidationRequest = (alert: Alert): boolean =>
   ['culture_unit_validation', 'restock_validation'].includes(
     alert.parameter || '',
   );
+const isCalamityAlert = (alert: Alert): boolean =>
+  alert.parameter === CALAMITY_ALERT_PARAMETER;
 
 export function Alerts() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -34,35 +40,7 @@ export function Alerts() {
     const allCages = loadCages();
     const allFarms = loadFarms();
 
-    // Create alerts for calamity-affected farms
-    const calamityAlerts: Alert[] = [];
-    allFarms.forEach(farm => {
-      if (farm.calamityStatus?.isAffected) {
-        // Get all cages in this farm
-        const farmCages = allCages.filter(cage => cage.farmId === farm.id);
-
-        farmCages.forEach(cage => {
-          // Create a calamity alert for each cage in the affected farm
-          calamityAlerts.push({
-            id: `calamity-${farm.id}-${cage.id}`,
-            cageId: cage.id,
-            cageName: cage.name,
-            type: 'system',
-            severity: 'critical',
-            title: 'Calamity Affected',
-            message: `${farm.calamityStatus.calamityType || 'Calamity'}: ${farm.calamityStatus.description || 'This cage is in a calamity-affected farm'}`,
-            parameter: 'Calamity Type',
-            value: farm.calamityStatus.calamityType || 'Unknown',
-            threshold: 'N/A',
-            timestamp: farm.calamityStatus.dateReported || new Date().toISOString(),
-            status: 'active',
-          });
-        });
-      }
-    });
-
-    // Combine regular alerts with calamity alerts
-    const combinedAlerts = [...allAlerts, ...calamityAlerts];
+    const combinedAlerts = allAlerts;
 
     // Filter alerts based on user role
     if (currentUser && currentUser.role !== 'admin') {
@@ -111,8 +89,9 @@ export function Alerts() {
       return;
     }
     // Don't allow resolving calamity alerts (they're virtual)
-    if (alertId.startsWith('calamity-')) {
-      toast.error('Calamity alerts can only be resolved by updating the farm calamity status');
+    const calamityAlert = alerts.find((item) => item.id === alertId);
+    if (calamityAlert && isCalamityAlert(calamityAlert)) {
+      toast.error('Calamity alerts must be updated from the affected culture unit');
       return;
     }
     const alert = alerts.find((item) => item.id === alertId);
@@ -270,6 +249,7 @@ export function Alerts() {
                       const species = cage?.species || 'Unknown';
                       const fingerlings = cage?.currentPopulation || 0;
                       const status = cage?.status || 'inactive';
+                      const calamityReport = parseCalamityReport(alert);
 
                       // Calculate price damage
                       let priceDamage = 0;
@@ -281,7 +261,10 @@ export function Alerts() {
                           const monthsDiff = Math.floor((currentDate.getTime() - stockingDate.getTime()) / (1000 * 60 * 60 * 24 * 30));
                           const monthIndex = Math.min(Math.max(monthsDiff, 0), speciesData.priceLevels.length - 1);
                           const pricePerFingerling = speciesData.priceLevels[monthIndex] || 0;
-                          priceDamage = fingerlings * pricePerFingerling;
+                          priceDamage =
+                            fingerlings *
+                            pricePerFingerling *
+                            ((calamityReport?.damagePercentage ?? 100) / 100);
                         }
                       }
 
@@ -307,8 +290,10 @@ export function Alerts() {
                             </div>
                           </td>
                           <td className="py-3 px-4">
-                            {alert.id.startsWith('calamity-') ? (
-                              <span className="text-rose-600 font-medium">{farm?.calamityStatus?.calamityType || 'Unknown'}</span>
+                            {calamityReport ? (
+                              <span className="text-rose-600 font-medium">
+                                {calamityReport.calamityType}
+                              </span>
                             ) : (
                               <span className="text-gray-400">—</span>
                             )}
@@ -342,7 +327,7 @@ export function Alerts() {
                             <div className="flex gap-2">
                               {alert.status === 'active' &&
                                 !isValidationRequest(alert) &&
-                                !alert.id.startsWith('calamity-') &&
+                                !isCalamityAlert(alert) &&
                                 currentUser?.role === 'encoder' && (
                                 <Tooltip>
                                   <TooltipTrigger asChild>
@@ -359,14 +344,14 @@ export function Alerts() {
                                 </Tooltip>
                               )}
                               {cages.find(c => c.id === alert.cageId) && (
-                                alert.id.startsWith('calamity-') ? (
+                                isCalamityAlert(alert) ? (
                                   <Tooltip>
                                     <TooltipTrigger asChild>
                                       <Link to={`/farms/farm/${cages.find(c => c.id === alert.cageId)?.farmId}`}>
                                         <Button variant="outline" size="sm">View Farm</Button>
                                       </Link>
                                     </TooltipTrigger>
-                                    <TooltipContent>Go to the farm detail page to update calamity status</TooltipContent>
+                                    <TooltipContent>Go to the culture unit's farm to update its calamity status</TooltipContent>
                                   </Tooltip>
                                 ) : (
                                   <Tooltip>

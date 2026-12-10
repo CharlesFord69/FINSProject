@@ -5,7 +5,6 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
-import { Checkbox } from '../components/ui/checkbox';
 import { DatePicker } from '../components/ui/date-picker';
 import {
   Select,
@@ -22,11 +21,29 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
-import { getFarmById, getCagesByFarm, getMunicipalityById, addCage, updateCage, deleteCage, loadFishSpecies, updateFarm, getCurrentUser, addHarvestRecord, loadCages, saveCages, canManageFarm, addAlert, loadAlerts, loadUsers, getAssignedMunicipalityIds } from '../lib/storage';
-import { Farm, Cage } from '../types';
+import { getFarmById, getCagesByFarm, getMunicipalityById, addCage, updateCage, deleteCage, loadFishSpecies, getCurrentUser, addHarvestRecord, loadCages, saveCages, canManageFarm, addAlert, updateAlert, loadAlerts, loadUsers, getAssignedMunicipalityIds } from '../lib/storage';
+import { Farm, Cage, Alert } from '../types';
 import { ArrowLeft, Waves, Map, Plus, Edit, Trash2, AlertCircle, CheckCircle, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatSquareMeters } from '../lib/units';
+import {
+  CALAMITY_ALERT_PARAMETER,
+  compressPhotoToDataUrl,
+  findCalamityAlert,
+  parseCalamityReport,
+  serializeCalamityReport,
+} from '../lib/calamity';
+
+const CALAMITY_TYPES = [
+  'Typhoon',
+  'Flood',
+  'Drought',
+  'Earthquake',
+  'Disease Outbreak',
+];
+const DAMAGE_PERCENTAGES = Array.from({ length: 8 }, (_, index) =>
+  String((index + 1) * 10),
+);
 
 export function FarmDetail() {
   const { farmId } = useParams<{ farmId: string }>();
@@ -42,10 +59,14 @@ export function FarmDetail() {
   const [editingCage, setEditingCage] = useState<Cage | null>(null);
   const [harvestingCage, setHarvestingCage] = useState<Cage | null>(null);
   const [inputCage, setInputCage] = useState<Cage | null>(null);
+  const [calamityCage, setCalamityCage] = useState<Cage | null>(null);
+  const [calamityAlerts, setCalamityAlerts] = useState<Alert[]>([]);
   const [fishSpeciesList, setFishSpeciesList] = useState<string[]>([]);
   const [calamityForm, setCalamityForm] = useState({
-    isAffected: false,
     calamityType: '',
+    otherCalamityType: '',
+    damagePercentage: '',
+    otherDamagePercentage: '',
     description: '',
     resolutionStatus: '',
     resolutionNotes: '',
@@ -86,6 +107,11 @@ export function FarmDetail() {
   const loadCagesData = () => {
     if (farmId) {
       setCages(getCagesByFarm(farmId));
+      setCalamityAlerts(
+        loadAlerts().filter(
+          (alert) => alert.parameter === CALAMITY_ALERT_PARAMETER,
+        ),
+      );
     }
   };
 
@@ -449,29 +475,23 @@ export function FarmDetail() {
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
 
-      // Check file size
-      if (file.size > maxSizeInBytes) {
-        toast.error(`${file.name} exceeds the 10 MB limit`);
-        continue;
-      }
-
       // Check if adding this photo would exceed the limit
       if (calamityForm.photos.length + newPhotos.length >= 5) {
         toast.warning('Maximum 5 photos allowed');
         break;
       }
 
-      // Convert to base64
-      const reader = new FileReader();
-      await new Promise<void>((resolve) => {
-        reader.onload = (event) => {
-          if (event.target?.result) {
-            newPhotos.push(event.target.result as string);
-          }
-          resolve();
-        };
-        reader.readAsDataURL(file);
-      });
+      try {
+        const photo = await compressPhotoToDataUrl(file, maxSizeInBytes);
+        newPhotos.push(photo.dataUrl);
+        if (photo.compressed) {
+          toast.info(`${file.name} was compressed to fit the 10 MB limit`);
+        }
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : `Could not process ${file.name}`,
+        );
+      }
     }
 
     if (newPhotos.length > 0) {
@@ -493,28 +513,41 @@ export function FarmDetail() {
     });
   };
 
-  const handleOpenCalamityDialog = () => {
-    if (
-      currentUser?.role === 'admin' &&
-      !farm?.calamityStatus?.isAffected
-    ) {
+  const handleOpenCalamityDialog = (
+    cage: Cage,
+    event?: React.MouseEvent,
+  ) => {
+    event?.preventDefault();
+    event?.stopPropagation();
+    const existingAlert = findCalamityAlert(calamityAlerts, cage.id);
+    const report = parseCalamityReport(existingAlert);
+
+    if (currentUser?.role === 'admin' && !report) {
       toast.error('Only Encoders can report a calamity');
       return;
     }
 
-    if (farm?.calamityStatus) {
+    setCalamityCage(cage);
+    if (report) {
+      const isStandardType = CALAMITY_TYPES.includes(report.calamityType);
+      const damageValue = String(report.damagePercentage);
+      const isStandardDamage = DAMAGE_PERCENTAGES.includes(damageValue);
       setCalamityForm({
-        isAffected: farm.calamityStatus.isAffected,
-        calamityType: farm.calamityStatus.calamityType || '',
-        description: farm.calamityStatus.description || '',
-        resolutionStatus: farm.calamityStatus.resolutionStatus || '',
-        resolutionNotes: farm.calamityStatus.resolutionNotes || '',
-        photos: farm.calamityStatus.photos || [],
+        calamityType: isStandardType ? report.calamityType : 'Other',
+        otherCalamityType: isStandardType ? '' : report.calamityType,
+        damagePercentage: isStandardDamage ? damageValue : 'Other',
+        otherDamagePercentage: isStandardDamage ? '' : damageValue,
+        description: report.description || '',
+        resolutionStatus: report.resolutionStatus || '',
+        resolutionNotes: report.resolutionNotes || '',
+        photos: report.photos || [],
       });
     } else {
       setCalamityForm({
-        isAffected: false,
         calamityType: '',
+        otherCalamityType: '',
+        damagePercentage: '',
+        otherDamagePercentage: '',
         description: '',
         resolutionStatus: '',
         resolutionNotes: '',
@@ -528,56 +561,103 @@ export function FarmDetail() {
     e.preventDefault();
     const currentUser = getCurrentUser();
 
-    if (!farm) return;
+    if (!farm || !calamityCage) return;
+    const existingAlert = findCalamityAlert(calamityAlerts, calamityCage.id);
+    const existingReport = parseCalamityReport(existingAlert);
 
-    if (
-      currentUser?.role === 'admin' &&
-      !farm.calamityStatus?.isAffected
-    ) {
+    if (currentUser?.role === 'admin' && !existingReport) {
       toast.error('Only Encoders can report a calamity');
       return;
     }
 
-    // Validate photo requirement for LGU staff reporting calamity
-    if (currentUser?.role === 'encoder' && calamityForm.isAffected && calamityForm.photos.length === 0) {
+    if (!calamityForm.calamityType) {
+      toast.error('Please select a calamity type');
+      return;
+    }
+    if (
+      calamityForm.calamityType === 'Other' &&
+      !calamityForm.otherCalamityType.trim()
+    ) {
+      toast.error('Please specify the calamity type');
+      return;
+    }
+    if (!calamityForm.damagePercentage) {
+      toast.error('Please select the percentage of damage');
+      return;
+    }
+    const damagePercentage = Number(
+      calamityForm.damagePercentage === 'Other'
+        ? calamityForm.otherDamagePercentage
+        : calamityForm.damagePercentage,
+    );
+    if (
+      !Number.isFinite(damagePercentage) ||
+      damagePercentage <= 0 ||
+      damagePercentage > 100
+    ) {
+      toast.error('Please specify a damage percentage from 1% to 100%');
+      return;
+    }
+    if (currentUser?.role === 'encoder' && calamityForm.photos.length === 0) {
       toast.error('Please upload at least one photo to confirm the calamity');
       return;
     }
 
-    // If admin marks as restocked or resolved, clear the calamity status
     const shouldClearCalamity = calamityForm.resolutionStatus === 'restocked' ||
                                 calamityForm.resolutionStatus === 'resolved';
+    const calamityType =
+      calamityForm.calamityType === 'Other'
+        ? calamityForm.otherCalamityType.trim()
+        : calamityForm.calamityType;
+    const report = {
+      calamityType,
+      damagePercentage,
+      description: calamityForm.description.trim() || undefined,
+      photos: calamityForm.photos,
+      dateReported: existingReport?.dateReported || new Date().toISOString(),
+      updatedBy: currentUser?.username || 'Unknown',
+      resolutionStatus: calamityForm.resolutionStatus || undefined,
+      resolutionNotes: calamityForm.resolutionNotes.trim() || undefined,
+      resolvedDate: shouldClearCalamity
+        ? new Date().toISOString()
+        : existingReport?.resolvedDate,
+    };
+    const alertValues = {
+      cageId: calamityCage.id,
+      cageName: calamityCage.name,
+      type: 'system' as const,
+      severity: 'critical' as const,
+      title: 'Culture Unit Affected by Calamity',
+      message: serializeCalamityReport(report),
+      parameter: CALAMITY_ALERT_PARAMETER,
+      value: calamityType,
+      threshold: `${damagePercentage}% damage`,
+      timestamp: report.dateReported,
+      status: shouldClearCalamity ? 'resolved' as const : 'active' as const,
+      resolvedBy: shouldClearCalamity
+        ? currentUser?.username || 'Unknown'
+        : undefined,
+      resolvedAt: shouldClearCalamity ? new Date().toISOString() : undefined,
+    };
 
-    const calamityStatus = calamityForm.isAffected && !shouldClearCalamity
-      ? {
-          isAffected: true,
-          calamityType: calamityForm.calamityType,
-          dateReported: farm.calamityStatus?.dateReported || new Date().toISOString(),
-          description: calamityForm.description,
-          updatedBy: currentUser?.username || 'Unknown',
-          resolutionStatus: calamityForm.resolutionStatus,
-          resolutionNotes: calamityForm.resolutionNotes,
-          resolvedDate: calamityForm.resolutionStatus === 'resolved' ? new Date().toISOString() : farm.calamityStatus?.resolvedDate,
-          photos: calamityForm.photos,
-        }
-      : {
-          isAffected: false,
-        };
-
-    updateFarm(farm.id, { calamityStatus });
-
-    // Refresh farm data
-    const updatedFarm = getFarmById(farm.id);
-    if (updatedFarm) {
-      setFarm(updatedFarm);
+    if (existingAlert) {
+      updateAlert(existingAlert.id, alertValues);
+    } else {
+      addAlert(alertValues);
     }
+    setCalamityAlerts(
+      loadAlerts().filter(
+        (alert) => alert.parameter === CALAMITY_ALERT_PARAMETER,
+      ),
+    );
 
     const message = shouldClearCalamity
-      ? `Farm marked as ${calamityForm.resolutionStatus}. Calamity status cleared.`
-      : 'Calamity status updated successfully';
+      ? `${calamityCage.name} marked as ${calamityForm.resolutionStatus}.`
+      : `Calamity status for ${calamityCage.name} updated successfully`;
 
     toast.success(message);
     setIsCalamityDialogOpen(false);
+    setCalamityCage(null);
   };
 
   if (!farm) {
@@ -602,39 +682,11 @@ export function FarmDetail() {
           </Link>
           <div className="flex items-center justify-between">
             <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-3xl mb-2">{farm.name}</h1>
-                {farm.calamityStatus?.isAffected && (
-                  <Badge
-                    variant={
-                      farm.calamityStatus.resolutionStatus === 'resolved'
-                        ? 'default'
-                        : farm.calamityStatus.resolutionStatus === 'restocked'
-                        ? 'secondary'
-                        : 'destructive'
-                    }
-                    className="mb-2"
-                  >
-                    <AlertCircle className="w-3 h-3 mr-1" />
-                    {farm.calamityStatus.resolutionStatus
-                      ? `Calamity - ${farm.calamityStatus.resolutionStatus.charAt(0).toUpperCase() + farm.calamityStatus.resolutionStatus.slice(1)}`
-                      : 'Calamity Affected'}
-                  </Badge>
-                )}
-              </div>
+              <h1 className="text-3xl mb-2">{farm.name}</h1>
               <p className="text-brand-800">{farm.location}</p>
             </div>
             {currentUser?.role === 'encoder' && (
               <div className="flex gap-2">
-                <Button
-                  onClick={handleOpenCalamityDialog}
-                  size="lg"
-                  variant="outline"
-                  className="bg-white hover:bg-[#f8fcff]"
-                >
-                  <AlertCircle className="h-5 w-5 mr-2" />
-                  Report Calamity
-                </Button>
                 <Button
                   onClick={() => handleOpenDialog()}
                   size="lg"
@@ -677,125 +729,6 @@ export function FarmDetail() {
               )}
             </div>
 
-            {farm.calamityStatus?.isAffected && (
-              <div className="border-t pt-4">
-                <div className={`${
-                  farm.calamityStatus.resolutionStatus === 'resolved'
-                    ? 'bg-green-50 border-green-200'
-                    : farm.calamityStatus.resolutionStatus === 'restocked'
-                    ? 'bg-brand-50 border-brand-200'
-                    : 'bg-rose-50 border-rose-200'
-                } border rounded-lg p-4`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-2 flex-1">
-                      <AlertCircle className={`w-5 h-5 mt-0.5 ${
-                        farm.calamityStatus.resolutionStatus === 'resolved'
-                          ? 'text-green-600'
-                          : farm.calamityStatus.resolutionStatus === 'restocked'
-                          ? 'text-brand-600'
-                          : 'text-rose-600'
-                      }`} />
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <h3 className={`font-semibold ${
-                            farm.calamityStatus.resolutionStatus === 'resolved'
-                              ? 'text-green-900'
-                              : farm.calamityStatus.resolutionStatus === 'restocked'
-                              ? 'text-brand-900'
-                              : 'text-rose-900'
-                          }`}>Calamity Status</h3>
-                          {farm.calamityStatus.resolutionStatus && (
-                            <Badge variant={
-                              farm.calamityStatus.resolutionStatus === 'resolved'
-                                ? 'default'
-                                : 'secondary'
-                            }>
-                              {farm.calamityStatus.resolutionStatus}
-                            </Badge>
-                          )}
-                        </div>
-                        <p className={`text-sm mb-2 ${
-                          farm.calamityStatus.resolutionStatus === 'resolved'
-                            ? 'text-green-800'
-                            : farm.calamityStatus.resolutionStatus === 'restocked'
-                            ? 'text-brand-800'
-                            : 'text-rose-800'
-                        }`}>
-                          <strong>Type:</strong> {farm.calamityStatus.calamityType}
-                        </p>
-                        {farm.calamityStatus.description && (
-                          <p className={`text-sm mb-2 ${
-                            farm.calamityStatus.resolutionStatus === 'resolved'
-                              ? 'text-green-800'
-                              : farm.calamityStatus.resolutionStatus === 'restocked'
-                              ? 'text-brand-800'
-                              : 'text-rose-800'
-                          }`}>
-                            <strong>Description:</strong> {farm.calamityStatus.description}
-                          </p>
-                        )}
-                        {farm.calamityStatus.resolutionNotes && (
-                          <p className={`text-sm mb-2 ${
-                            farm.calamityStatus.resolutionStatus === 'resolved'
-                              ? 'text-green-800'
-                              : 'text-brand-800'
-                          }`}>
-                            <strong>Resolution Notes:</strong> {farm.calamityStatus.resolutionNotes}
-                          </p>
-                        )}
-                        {farm.calamityStatus.photos && farm.calamityStatus.photos.length > 0 && (
-                          <div className="mb-3">
-                            <p className={`text-sm font-semibold mb-2 ${
-                              farm.calamityStatus.resolutionStatus === 'resolved'
-                                ? 'text-green-800'
-                                : farm.calamityStatus.resolutionStatus === 'restocked'
-                                ? 'text-brand-800'
-                                : 'text-rose-800'
-                            }`}>
-                              Photos ({farm.calamityStatus.photos.length}):
-                            </p>
-                            <div className="grid grid-cols-3 gap-2">
-                              {farm.calamityStatus.photos.map((photo, index) => (
-                                <img
-                                  key={index}
-                                  src={photo}
-                                  alt={`Calamity photo ${index + 1}`}
-                                  className="w-full h-24 object-cover rounded border cursor-pointer hover:opacity-80 transition-opacity"
-                                  onClick={() => window.open(photo, '_blank')}
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                        <p className={`text-xs ${
-                          farm.calamityStatus.resolutionStatus === 'resolved'
-                            ? 'text-green-700'
-                            : farm.calamityStatus.resolutionStatus === 'restocked'
-                            ? 'text-brand-700'
-                            : 'text-rose-700'
-                        }`}>
-                          Reported: {new Date(farm.calamityStatus.dateReported!).toLocaleDateString('en-US')} by {farm.calamityStatus.updatedBy}
-                        </p>
-                        {farm.calamityStatus.resolvedDate && (
-                          <p className="text-xs text-green-700 mt-1">
-                            Resolved: {new Date(farm.calamityStatus.resolvedDate).toLocaleDateString('en-US')}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    {currentUser?.role === 'admin' && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={handleOpenCalamityDialog}
-                      >
-                        Update Status
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
           </CardContent>
         </Card>
 
@@ -807,6 +740,8 @@ export function FarmDetail() {
             const hasPendingValidation =
               hasPendingCultureUnitValidation(cage.id);
             const hasInitialData = hasInitialCultureUnitData(cage);
+            const calamityAlert = findCalamityAlert(calamityAlerts, cage.id);
+            const calamityReport = parseCalamityReport(calamityAlert);
 
             return (
               <div key={cage.id} className="relative">
@@ -822,6 +757,11 @@ export function FarmDetail() {
                               <Map className="h-5 w-5 text-green-500" />
                             )}
                             {cage.name}
+                            {calamityReport && calamityAlert?.status === 'active' && (
+                              <Badge variant="destructive" className="ml-1">
+                                Calamity
+                              </Badge>
+                            )}
                           </CardTitle>
                           {currentUser?.role === 'encoder' && (
                             <div className="flex gap-1">
@@ -895,48 +835,95 @@ export function FarmDetail() {
                             </>
                           )}
                         </div>
+
+                        {calamityReport && (
+                          <div
+                            className={`rounded-lg border p-3 text-sm ${
+                              calamityAlert?.status === 'resolved'
+                                ? 'border-green-200 bg-green-50 text-green-900'
+                                : 'border-rose-200 bg-rose-50 text-rose-900'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold">
+                                {calamityReport.calamityType}
+                              </span>
+                              <Badge
+                                variant={
+                                  calamityAlert?.status === 'resolved'
+                                    ? 'secondary'
+                                    : 'destructive'
+                                }
+                              >
+                                {calamityReport.damagePercentage}% damage
+                              </Badge>
+                            </div>
+                            {calamityReport.description && (
+                              <p className="mt-2 text-xs">
+                                {calamityReport.description}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </CardContent>
                     </div>
                   </Link>
 
-                  {currentUser?.role === 'encoder' && (
+                  {(currentUser?.role === 'encoder' ||
+                    (currentUser?.role === 'admin' && calamityReport)) && (
                     <CardContent className="pt-0 pb-4 space-y-2">
+                      {currentUser?.role === 'encoder' && (
+                        <>
+                          <Button
+                            className="w-full"
+                            variant="outline"
+                            onClick={(event) =>
+                              handleCultureUnitDataAction(cage, event)
+                            }
+                            disabled={hasPendingValidation}
+                            title={
+                              hasPendingValidation
+                                ? 'Data for this culture unit is awaiting Validator review'
+                                : hasInitialData
+                                  ? 'Restock this culture unit'
+                                  : 'Input culture-unit data'
+                            }
+                          >
+                            {hasPendingValidation ? (
+                              'Pending Validation'
+                            ) : hasInitialData ? (
+                              <>
+                                <RefreshCw className="mr-2 h-4 w-4" />
+                                Restock
+                              </>
+                            ) : (
+                              'Input'
+                            )}
+                          </Button>
+                          {cage.currentPopulation && cage.currentPopulation > 0 && (
+                            <Button
+                              className="w-full"
+                              variant="default"
+                              onClick={(e) => handleOpenHarvestDialog(cage, e)}
+                            >
+                              <CheckCircle className="h-4 w-4 mr-2" />
+                              Submit Harvest
+                            </Button>
+                          )}
+                        </>
+                      )}
                       <Button
                         className="w-full"
-                        variant="outline"
+                        variant={calamityReport ? 'outline' : 'destructive'}
                         onClick={(event) =>
-                          handleCultureUnitDataAction(cage, event)
-                        }
-                        disabled={hasPendingValidation}
-                        title={
-                          hasPendingValidation
-                            ? 'Data for this culture unit is awaiting Validator review'
-                            : hasInitialData
-                              ? 'Restock this culture unit'
-                              : 'Input culture-unit data'
+                          handleOpenCalamityDialog(cage, event)
                         }
                       >
-                        {hasPendingValidation ? (
-                          'Pending Validation'
-                        ) : hasInitialData ? (
-                          <>
-                            <RefreshCw className="mr-2 h-4 w-4" />
-                            Restock
-                          </>
-                        ) : (
-                          'Input'
-                        )}
+                        <AlertCircle className="h-4 w-4 mr-2" />
+                        {calamityReport
+                          ? 'Update Calamity Status'
+                          : 'Report Calamity'}
                       </Button>
-                      {cage.currentPopulation && cage.currentPopulation > 0 && (
-                        <Button
-                          className="w-full"
-                          variant="default"
-                          onClick={(e) => handleOpenHarvestDialog(cage, e)}
-                        >
-                          <CheckCircle className="h-4 w-4 mr-2" />
-                          Submit Harvest
-                        </Button>
-                      )}
                     </CardContent>
                   )}
                 </Card>
@@ -1074,29 +1061,13 @@ export function FarmDetail() {
             </DialogTitle>
             <DialogDescription>
               {currentUser?.role === 'admin'
-                ? 'Update the farm\'s calamity status and resolution progress'
-                : 'Update the farm\'s calamity status'}
+                ? `Update ${calamityCage?.name || 'this culture unit'} and its resolution progress`
+                : `Report damage for ${calamityCage?.name || 'this culture unit'}`}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCalamitySubmit}>
             <div className="grid gap-4 py-4">
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="isAffected"
-                  checked={calamityForm.isAffected}
-                  disabled={currentUser?.role === 'admin'}
-                  onCheckedChange={(checked) =>
-                    setCalamityForm({ ...calamityForm, isAffected: checked === true })
-                  }
-                />
-                <Label htmlFor="isAffected" className="cursor-pointer">
-                  Farm is affected by calamity
-                </Label>
-              </div>
-
-              {calamityForm.isAffected && (
-                <>
                   <div>
                     <Label htmlFor="calamityType">
                       Calamity Type <span className="text-rose-500">*</span>
@@ -1121,6 +1092,89 @@ export function FarmDetail() {
                       </SelectContent>
                     </Select>
                   </div>
+
+                  {calamityForm.calamityType === 'Other' && (
+                    <div>
+                      <Label htmlFor="otherCalamityType">
+                        Specify Calamity Type <span className="text-rose-500">*</span>
+                      </Label>
+                      <Input
+                        id="otherCalamityType"
+                        value={calamityForm.otherCalamityType}
+                        disabled={currentUser?.role === 'admin'}
+                        onChange={(e) =>
+                          setCalamityForm({
+                            ...calamityForm,
+                            otherCalamityType: e.target.value,
+                          })
+                        }
+                        placeholder="Enter the calamity type"
+                        required
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <Label htmlFor="damagePercentage">
+                      Percentage of Damage <span className="text-rose-500">*</span>
+                    </Label>
+                    <Select
+                      value={calamityForm.damagePercentage}
+                      disabled={currentUser?.role === 'admin'}
+                      onValueChange={(value) =>
+                        setCalamityForm({
+                          ...calamityForm,
+                          damagePercentage: value,
+                          otherDamagePercentage:
+                            value === 'Other'
+                              ? calamityForm.otherDamagePercentage
+                              : '',
+                        })
+                      }
+                    >
+                      <SelectTrigger id="damagePercentage">
+                        <SelectValue placeholder="Select damage percentage" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DAMAGE_PERCENTAGES.map((percentage) => (
+                          <SelectItem key={percentage} value={percentage}>
+                            {percentage}%
+                          </SelectItem>
+                        ))}
+                        <SelectItem value="Other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {calamityForm.damagePercentage === 'Other' && (
+                    <div>
+                      <Label htmlFor="otherDamagePercentage">
+                        Specify Damage Percentage <span className="text-rose-500">*</span>
+                      </Label>
+                      <div className="relative">
+                        <Input
+                          id="otherDamagePercentage"
+                          type="number"
+                          min="1"
+                          max="100"
+                          value={calamityForm.otherDamagePercentage}
+                          disabled={currentUser?.role === 'admin'}
+                          onChange={(e) =>
+                            setCalamityForm({
+                              ...calamityForm,
+                              otherDamagePercentage: e.target.value,
+                            })
+                          }
+                          placeholder="Enter 1 to 100"
+                          className="pr-8"
+                          required
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500">
+                          %
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
                   <div>
                     <Label htmlFor="calamityDescription">Description</Label>
@@ -1170,7 +1224,8 @@ export function FarmDetail() {
                       </div>
                     )}
                     <p className="text-xs text-gray-500 mt-1">
-                      {calamityForm.photos.length}/5 photos uploaded
+                      {calamityForm.photos.length}/5 photos uploaded. Images over
+                      10 MB are compressed automatically.
                     </p>
                   </div>
 
@@ -1216,8 +1271,6 @@ export function FarmDetail() {
                       </div>
                     </>
                   )}
-                </>
-              )}
             </div>
 
             <DialogFooter>

@@ -49,8 +49,6 @@ import {
   Plus,
   Pencil,
   Trash2,
-  AlertCircle,
-  CheckCircle,
   Lock,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -85,6 +83,7 @@ export function MyFarms() {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingFarm, setEditingFarm] = useState<Farm | null>(null)
   const [deletingFarm, setDeletingFarm] = useState<Farm | null>(null)
+  const [isDeletingFarm, setIsDeletingFarm] = useState(false)
   const [formData, setFormData] = useState({ ...emptyForm })
   const [formStep, setFormStep] = useState<1 | 2>(1)
 
@@ -271,15 +270,27 @@ export function MyFarms() {
     }
   }
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deletingFarm) return
-    const currentUser = getCurrentUser()
-
-    deleteFarm(deletingFarm.id)
-
-    toast.success(`${deletingFarm.name} deleted`)
-    setDeletingFarm(null)
-    loadData()
+    setIsDeletingFarm(true)
+    try {
+      const deleted = await deleteFarm(deletingFarm.id)
+      if (!deleted) {
+        toast.error(`${deletingFarm.name} could not be found`)
+        return
+      }
+      toast.success(`${deletingFarm.name} and its associated data were deleted`)
+      setDeletingFarm(null)
+      loadData()
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : `Could not delete ${deletingFarm.name}`,
+      )
+    } finally {
+      setIsDeletingFarm(false)
+    }
   }
 
   const computedArea =
@@ -313,17 +324,11 @@ export function MyFarms() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {farms.map((farm) => {
               const cageCount = getCagesByFarm(farm.id).length
-              const isCalamity = farm.calamityStatus?.isAffected
-              const resolution = farm.calamityStatus?.resolutionStatus
 
               return (
                 <div key={farm.id} className="relative group">
                   <Link to={`/farms/farm/${farm.id}`}>
-                    <Card
-                      className={`hover:shadow-lg transition-shadow cursor-pointer h-full ${
-                        isCalamity && !resolution ? "border-rose-300" : ""
-                      }`}
-                    >
+                    <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full">
                       <CardHeader>
                         <CardTitle className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
@@ -331,18 +336,6 @@ export function MyFarms() {
                             <span className="truncate">{farm.name}</span>
                           </div>
                           <div className="flex items-center gap-1">
-                            {isCalamity &&
-                              (resolution === "resolved" ? (
-                                <CheckCircle className="h-4 w-4 text-green-500" />
-                              ) : (
-                                <AlertCircle
-                                  className={`h-4 w-4 ${
-                                    resolution === "restocked"
-                                      ? "text-brand-500"
-                                      : "text-rose-500"
-                                  }`}
-                                />
-                              ))}
                             <ChevronRight className="h-5 w-5 text-gray-400" />
                           </div>
                         </CardTitle>
@@ -359,19 +352,6 @@ export function MyFarms() {
                           <Badge variant="secondary">
                             {cageCount} Culture Units
                           </Badge>
-                          {isCalamity && (
-                            <Badge
-                              variant={
-                                resolution === "resolved"
-                                  ? "default"
-                                  : resolution === "restocked"
-                                    ? "secondary"
-                                    : "destructive"
-                              }
-                            >
-                              {resolution ?? "Calamity"}
-                            </Badge>
-                          )}
                         </div>
                         <p className="text-xs text-gray-500">
                           Owner: {farm.manager}
@@ -728,16 +708,25 @@ export function MyFarms() {
             <AlertDialogDescription>
               Are you sure you want to delete{" "}
               <strong>{deletingFarm?.name}</strong>? This action cannot be
-              undone and will remove all associated data.
+              undone. It will permanently remove the farm, its{" "}
+              <strong>
+                {deletingFarm ? getCagesByFarm(deletingFarm.id).length : 0} culture
+                unit(s)
+              </strong>
+              , monitoring records, alerts, restocks, and harvest history.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDelete}
+              onClick={(event) => {
+                event.preventDefault()
+                void handleDelete()
+              }}
+              disabled={isDeletingFarm}
               className="bg-rose-600 hover:bg-rose-700"
             >
-              Delete
+              {isDeletingFarm ? "Deleting…" : "Delete Permanently"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
